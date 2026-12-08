@@ -380,3 +380,55 @@ WHERE EXISTS (
       )
 );
 
+
+-- SECTION 09: Common Table Expressions
+
+WITH sale_totals AS (
+
+    SELECT
+        tenant_id,
+        sale_id,
+        SUM(quantity * unit_price) AS total_credit
+    FROM credit_sale_items
+    GROUP BY tenant_id, sale_id
+
+),
+
+payment_totals AS (
+
+    SELECT
+        tenant_id,
+        sale_id,
+        SUM(amount) AS total_paid
+    FROM credit_payments
+    GROUP BY tenant_id, sale_id
+
+)
+
+SELECT
+    s.tenant_id,
+    s.sale_id,
+    c.full_name,
+    COALESCE(st.total_credit, 0) AS total_credit,
+    COALESCE(pt.total_paid, 0) AS total_paid,
+
+    COALESCE(st.total_credit, 0)
+        - COALESCE(pt.total_paid, 0)
+        AS outstanding_balance
+
+FROM credit_sales s
+
+JOIN customers c
+    ON s.tenant_id = c.tenant_id
+    AND s.customer_id = c.customer_id
+
+LEFT JOIN sale_totals st
+    ON s.tenant_id = st.tenant_id
+    AND s.sale_id = st.sale_id
+
+LEFT JOIN payment_totals pt
+    ON s.tenant_id = pt.tenant_id
+    AND s.sale_id = pt.sale_id
+
+ORDER BY s.tenant_id, s.sale_id;
+
