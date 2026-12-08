@@ -150,3 +150,50 @@ FOR EACH ROW
 EXECUTE FUNCTION
 shopkeeper.fn_prevent_loan_overpayment();
 
+
+-- TRIGGER 03: Automatic Inventory Deduction
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_deduct_inventory()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+BEGIN
+
+    UPDATE shopkeeper.products
+    SET stock_quantity =
+        stock_quantity - NEW.quantity
+
+    WHERE tenant_id = NEW.tenant_id
+      AND product_id = NEW.product_id
+      AND is_active = TRUE
+      AND stock_quantity >= NEW.quantity;
+
+    IF NOT FOUND THEN
+
+        RAISE EXCEPTION
+            'Invalid product or insufficient stock for product %',
+            NEW.product_id
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+DROP TRIGGER IF EXISTS trg_deduct_inventory
+ON shopkeeper.credit_sale_items;
+
+CREATE TRIGGER trg_deduct_inventory
+
+AFTER INSERT
+ON shopkeeper.credit_sale_items
+
+FOR EACH ROW
+
+EXECUTE FUNCTION
+shopkeeper.fn_deduct_inventory();
+

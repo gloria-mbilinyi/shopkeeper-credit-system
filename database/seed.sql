@@ -334,65 +334,45 @@ JOIN credit_sales cs
 
 -- Dataset 06: Credit Sale Items
 
-WITH inserted_items AS (
+-- Inventory deduction is handled by the database trigger.
 
-    INSERT INTO credit_sale_items (
-        tenant_id,
-        sale_id,
-        product_id,
-        quantity,
-        unit_price
-    )
-    SELECT
-        s.tenant_id,
-        s.sale_id,
-        p.product_id,
-        1 + ((s.customer_no + i.item_no) % 3),
-        p.unit_price
-
-    FROM pg_temp.seed_demo_sales s
-
-    JOIN (
-        VALUES
-            (1, 1, 'Rice 1kg'),
-            (1, 2, 'Sugar 1kg'),
-            (2, 1, 'Cooking Oil 1L'),
-            (2, 2, 'Beans 1kg')
-    ) AS i(sale_no, item_no, product_name)
-        ON i.sale_no = s.sale_no
-
-    JOIN products p
-        ON p.tenant_id = s.tenant_id
-        AND p.product_name = i.product_name
-
-    WHERE NOT EXISTS (
-        SELECT 1
-        FROM credit_sale_items existing
-        WHERE existing.tenant_id = s.tenant_id
-          AND existing.sale_id = s.sale_id
-          AND existing.product_id = p.product_id
-    )
-
-    RETURNING tenant_id, product_id, quantity
-),
-
-stock_changes AS (
-
-    SELECT
-        tenant_id,
-        product_id,
-        SUM(quantity)::INTEGER AS sold_quantity
-    FROM inserted_items
-    GROUP BY tenant_id, product_id
+INSERT INTO credit_sale_items (
+    tenant_id,
+    sale_id,
+    product_id,
+    quantity,
+    unit_price
 )
+SELECT
+    s.tenant_id,
+    s.sale_id,
+    p.product_id,
+    1 + ((s.customer_no + i.item_no) % 3),
+    p.unit_price
 
-UPDATE products p
-SET stock_quantity =
-    p.stock_quantity - s.sold_quantity
-FROM stock_changes s
+FROM pg_temp.seed_demo_sales s
 
-WHERE p.tenant_id = s.tenant_id
-  AND p.product_id = s.product_id;
+JOIN (
+    VALUES
+        (1, 1, 'Rice 1kg'),
+        (1, 2, 'Sugar 1kg'),
+        (2, 1, 'Cooking Oil 1L'),
+        (2, 2, 'Beans 1kg')
+) AS i(sale_no, item_no, product_name)
+    ON i.sale_no = s.sale_no
+
+JOIN products p
+    ON p.tenant_id = s.tenant_id
+    AND p.product_name = i.product_name
+
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM credit_sale_items existing
+    WHERE existing.tenant_id = s.tenant_id
+      AND existing.sale_id = s.sale_id
+      AND existing.product_id = p.product_id
+);
+
 
 
 -- Dataset 07: Cash Loans
@@ -620,4 +600,5 @@ WHERE
         END
 
 ON CONFLICT (tenant_id, request_id) DO NOTHING;
+
 

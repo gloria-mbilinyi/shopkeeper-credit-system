@@ -243,18 +243,15 @@ BEGIN
 
     LOOP
 
-        -- Atomically deduct available stock
+        -- Read and lock product; inventory trigger deducts stock
 
-        UPDATE shopkeeper.products
-        SET stock_quantity =
-            stock_quantity - r.quantity
-
+        SELECT unit_price INTO v_price
+        FROM shopkeeper.products
         WHERE tenant_id = p_tenant_id
           AND product_id = r.product_id
           AND is_active = TRUE
           AND stock_quantity >= r.quantity
-
-        RETURNING unit_price INTO v_price;
+        FOR NO KEY UPDATE;
 
         IF NOT FOUND THEN
 
@@ -536,4 +533,5 @@ REVOKE ALL ON PROCEDURE shopkeeper.sp_record_loan_payment(
     BIGINT, BIGINT, BIGINT, NUMERIC,
     TEXT, TEXT, UUID, BIGINT
 ) FROM PUBLIC;
+
 
