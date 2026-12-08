@@ -210,3 +210,47 @@ GRANT EXECUTE ON FUNCTION
     shopkeeper.fn_current_user_id()
 TO shopkeeper_app;
 
+
+-- SECTION 04: Tenant Row-Level Security Policies
+
+DO $$
+DECLARE
+    v_table TEXT;
+BEGIN
+
+    FOREACH v_table IN ARRAY ARRAY[
+        'tenants',
+        'customers',
+        'products',
+        'credit_sales',
+        'credit_sale_items',
+        'loans',
+        'credit_payments',
+        'loan_payments'
+    ]
+    LOOP
+
+        EXECUTE format(
+            'DROP POLICY IF EXISTS tenant_select_policy
+             ON shopkeeper.%I',
+            v_table
+        );
+
+
+        EXECUTE format(
+            'CREATE POLICY tenant_select_policy
+             ON shopkeeper.%I
+             FOR SELECT
+             TO shopkeeper_app
+             USING (
+                 tenant_id =
+                 shopkeeper.fn_current_tenant_id()
+             )',
+            v_table
+        );
+
+    END LOOP;
+
+END;
+$$;
+
