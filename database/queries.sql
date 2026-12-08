@@ -214,3 +214,31 @@ FULL OUTER JOIN (
 ON c.tenant_id = l.tenant_id
 AND c.customer_id = l.customer_id;
 
+
+-- SECTION 06: Aggregate Functions
+
+SELECT COUNT(*) AS total_customers
+FROM customers;
+
+SELECT SUM(quantity * unit_price) AS total_credit
+FROM credit_sale_items;
+
+SELECT
+    COUNT(*) AS total_loans,
+    SUM(principal_amount) AS total_issued,
+    AVG(principal_amount) AS average_loan,
+    MIN(principal_amount) AS minimum_loan,
+    MAX(principal_amount) AS maximum_loan
+FROM loans;
+
+SELECT SUM(amount) AS total_credit_repayments
+FROM credit_payments;
+
+SELECT SUM(amount) AS total_loan_repayments
+FROM loan_payments;
+
+SELECT
+    SUM(stock_quantity) AS total_stock,
+    SUM(stock_quantity * unit_price) AS inventory_value
+FROM products;
+
