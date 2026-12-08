@@ -225,3 +225,101 @@ JOIN shopkeeper.customers c
     ON d.tenant_id = c.tenant_id
     AND d.customer_id = c.customer_id;
 
+
+-- VIEW 05: Tenant Financial Dashboard
+
+CREATE OR REPLACE VIEW shopkeeper.v_tenant_dashboard
+WITH (security_invoker = true) AS
+
+WITH financial_summary AS (
+
+    SELECT
+        tenant_id,
+        COUNT(*) AS total_customers,
+
+        COUNT(*) FILTER (
+            WHERE total_outstanding > 0
+        ) AS indebted_customers,
+
+        SUM(total_credit) AS total_credit,
+        SUM(credit_paid) AS credit_paid,
+        SUM(credit_balance) AS credit_balance,
+
+        SUM(total_loans) AS total_loans,
+        SUM(loan_paid) AS loan_paid,
+        SUM(loan_balance) AS loan_balance,
+
+        SUM(total_outstanding) AS total_outstanding
+
+    FROM shopkeeper.v_customer_debts
+    GROUP BY tenant_id
+
+),
+
+overdue_summary AS (
+
+    SELECT
+        tenant_id,
+        COUNT(*) AS overdue_transactions,
+        SUM(outstanding_balance) AS overdue_amount
+    FROM shopkeeper.v_overdue_debts
+    GROUP BY tenant_id
+
+),
+
+inventory_summary AS (
+
+    SELECT
+        tenant_id,
+        COUNT(*) AS total_products,
+
+        COUNT(*) FILTER (
+            WHERE stock_quantity <= 10
+              AND is_active = TRUE
+        ) AS low_stock_products,
+
+        SUM(stock_quantity * unit_price) AS inventory_value
+
+    FROM shopkeeper.products
+    GROUP BY tenant_id
+
+)
+
+SELECT
+    t.tenant_id,
+    t.shop_name,
+
+    COALESCE(f.total_customers, 0) AS total_customers,
+    COALESCE(f.indebted_customers, 0) AS indebted_customers,
+
+    COALESCE(f.total_credit, 0) AS total_credit,
+    COALESCE(f.credit_paid, 0) AS credit_paid,
+    COALESCE(f.credit_balance, 0) AS credit_balance,
+
+    COALESCE(f.total_loans, 0) AS total_loans,
+    COALESCE(f.loan_paid, 0) AS loan_paid,
+    COALESCE(f.loan_balance, 0) AS loan_balance,
+
+    COALESCE(f.credit_paid, 0)
+    + COALESCE(f.loan_paid, 0) AS total_repayments,
+
+    COALESCE(f.total_outstanding, 0) AS total_outstanding,
+
+    COALESCE(o.overdue_transactions, 0) AS overdue_transactions,
+    COALESCE(o.overdue_amount, 0) AS overdue_amount,
+
+    COALESCE(i.total_products, 0) AS total_products,
+    COALESCE(i.low_stock_products, 0) AS low_stock_products,
+    COALESCE(i.inventory_value, 0) AS inventory_value
+
+FROM shopkeeper.tenants t
+
+LEFT JOIN financial_summary f
+    ON t.tenant_id = f.tenant_id
+
+LEFT JOIN overdue_summary o
+    ON t.tenant_id = o.tenant_id
+
+LEFT JOIN inventory_summary i
+    ON t.tenant_id = i.tenant_id;
+
