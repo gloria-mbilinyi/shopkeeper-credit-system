@@ -175,3 +175,53 @@ LEFT JOIN loan_summary ln
     ON c.tenant_id = ln.tenant_id
     AND c.customer_id = ln.customer_id;
 
+
+-- VIEW 04: Overdue Debts
+
+CREATE OR REPLACE VIEW shopkeeper.v_overdue_debts
+WITH (security_invoker = true) AS
+
+WITH all_debts AS (
+
+    SELECT
+        tenant_id,
+        customer_id,
+        sale_id AS transaction_id,
+        'CREDIT'::TEXT AS debt_type,
+        due_date,
+        outstanding_balance
+    FROM shopkeeper.v_credit_balances
+    WHERE payment_status = 'OVERDUE'
+
+    UNION ALL
+
+    SELECT
+        tenant_id,
+        customer_id,
+        loan_id AS transaction_id,
+        'LOAN'::TEXT AS debt_type,
+        due_date,
+        outstanding_balance
+    FROM shopkeeper.v_loan_balances
+    WHERE payment_status = 'OVERDUE'
+)
+
+SELECT
+    d.tenant_id,
+    d.customer_id,
+    c.full_name,
+    c.phone,
+    d.transaction_id,
+    d.debt_type,
+    d.due_date,
+    d.outstanding_balance,
+
+    (NOW() AT TIME ZONE 'Africa/Dar_es_Salaam')::DATE
+    - d.due_date AS days_overdue
+
+FROM all_debts d
+
+JOIN shopkeeper.customers c
+    ON d.tenant_id = c.tenant_id
+    AND d.customer_id = c.customer_id;
+
