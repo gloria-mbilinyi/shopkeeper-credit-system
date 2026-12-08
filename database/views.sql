@@ -67,3 +67,55 @@ SELECT
 
 FROM balances;
 
+
+-- VIEW 02: Loan Balance
+
+CREATE OR REPLACE VIEW shopkeeper.v_loan_balances
+WITH (security_invoker = true) AS
+
+WITH payment_totals AS (
+    SELECT
+        tenant_id,
+        loan_id,
+        SUM(amount) AS total_paid
+    FROM shopkeeper.loan_payments
+    GROUP BY tenant_id, loan_id
+),
+
+balances AS (
+    SELECT
+        l.tenant_id,
+        l.loan_id,
+        l.customer_id,
+        l.issue_date,
+        l.due_date,
+        l.principal_amount,
+
+        COALESCE(p.total_paid, 0) AS total_paid,
+
+        l.principal_amount
+        - COALESCE(p.total_paid, 0)
+            AS outstanding_balance
+
+    FROM shopkeeper.loans l
+
+    LEFT JOIN payment_totals p
+        ON l.tenant_id = p.tenant_id
+        AND l.loan_id = p.loan_id
+)
+
+SELECT
+    balances.*,
+
+    CASE
+        WHEN outstanding_balance < 0 THEN 'OVERPAID'
+        WHEN outstanding_balance = 0 THEN 'PAID'
+        WHEN due_date <
+            (NOW() AT TIME ZONE 'Africa/Dar_es_Salaam')::DATE
+            THEN 'OVERDUE'
+        WHEN total_paid > 0 THEN 'PARTIAL'
+        ELSE 'UNPAID'
+    END AS payment_status
+
+FROM balances;
+
