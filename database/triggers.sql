@@ -197,3 +197,146 @@ FOR EACH ROW
 EXECUTE FUNCTION
 shopkeeper.fn_deduct_inventory();
 
+
+-- TRIGGER 05: Automatic Audit Logging
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_audit_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+    v_old JSONB;
+    v_new JSONB;
+    v_record JSONB;
+    v_tenant BIGINT;
+    v_user BIGINT;
+    v_entity BIGINT;
+BEGIN
+
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN
+        v_old := to_jsonb(OLD) - 'password_hash';
+    END IF;
+
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN
+        v_new := to_jsonb(NEW) - 'password_hash';
+    END IF;
+
+    v_record := COALESCE(v_new, v_old);
+
+    v_tenant := (v_record->>'tenant_id')::BIGINT;
+
+    v_entity := (v_record->>TG_ARGV[0])::BIGINT;
+
+    -- Identify the recorded actor for financial inserts
+
+    IF TG_OP = 'INSERT' THEN
+
+        IF TG_TABLE_NAME IN ('credit_sales', 'loans') THEN
+
+            v_user := (v_record->>'created_by')::BIGINT;
+
+        ELSIF TG_TABLE_NAME IN (
+            'credit_payments', 'loan_payments'
+        ) THEN
+
+            v_user := (v_record->>'received_by')::BIGINT;
+
+        ELSIF TG_TABLE_NAME = 'credit_sale_items' THEN
+
+            SELECT created_by
+            INTO v_user
+            FROM shopkeeper.credit_sales
+            WHERE tenant_id = v_tenant
+              AND sale_id = (v_record->>'sale_id')::BIGINT;
+
+        END IF;
+
+    END IF;
+
+    INSERT INTO shopkeeper.audit_logs (
+        tenant_id,
+        user_id,
+        action,
+        entity_name,
+        entity_id,
+        old_values,
+        new_values
+    )
+    VALUES (
+        v_tenant,
+        v_user,
+        TG_OP,
+        TG_TABLE_NAME,
+        v_entity,
+        v_old,
+        v_new
+    );
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+-- Install audit triggers on business tables
+
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+
+    FOR r IN
+
+        SELECT *
+        FROM (
+            VALUES
+                ('tenants', 'tenant_id'),
+                ('users', 'user_id'),
+                ('customers', 'customer_id'),
+                ('products', 'product_id'),
+                ('credit_sales', 'sale_id'),
+                ('credit_sale_items', 'item_id'),
+                ('loans', 'loan_id'),
+                ('credit_payments', 'payment_id'),
+                ('loan_payments', 'payment_id')
+        ) AS tables(table_name, primary_key)
+
+    LOOP
+
+        EXECUTE format(
+            'DROP TRIGGER IF EXISTS trg_audit_changes ON shopkeeper.%I',
+            r.table_name
+        );
+
+        EXECUTE format(
+            'CREATE TRIGGER trg_audit_changes
+             AFTER INSERT OR UPDATE OR DELETE
+             ON shopkeeper.%I
+             FOR EACH ROW
+             EXECUTE FUNCTION shopkeeper.fn_audit_changes(%L)',
+            r.table_name,
+            r.primary_key
+        );
+
+    END LOOP;
+
+END;
+$$;
+
+
+-- Protect audit records against modification
+
+DROP TRIGGER IF EXISTS trg_protect_audit_logs
+ON shopkeeper.audit_logs;
+
+CREATE TRIGGER trg_protect_audit_logs
+BEFORE UPDATE OR DELETE
+ON shopkeeper.audit_logs
+FOR EACH ROW
+EXECUTE FUNCTION shopkeeper.fn_protect_financial_records();
+
