@@ -106,3 +106,82 @@ JOIN tenants t
     AND t.phone = s.phone
 
 ON CONFLICT (email) DO NOTHING;
+
+-- Dataset 03: Customers
+
+INSERT INTO customers (
+    tenant_id,
+    full_name,
+    phone,
+    address
+)
+SELECT
+    t.tenant_id,
+
+    CASE s.shop_no
+        WHEN 1 THEN c.name_a
+        WHEN 2 THEN c.name_b
+        WHEN 3 THEN c.name_c
+    END,
+
+    '070099'
+        || LPAD(s.shop_no::TEXT, 2, '0')
+        || LPAD(c.customer_no::TEXT, 2, '0'),
+
+    t.address
+
+FROM (
+    VALUES
+        (1, 'Mlimani General Store', '0700000101'),
+        (2, 'Upendo Mini Market', '0700000102'),
+        (3, 'Baraka Shop', '0700000103')
+) AS s(shop_no, shop_name, phone)
+
+JOIN tenants t
+    ON t.shop_name = s.shop_name
+    AND t.phone = s.phone
+
+CROSS JOIN (
+    VALUES
+        (1, 'John Mushi',
+            'Hassan Ally', 'Peter Mwakyusa'),
+
+        (2, 'Maria Joseph',
+            'Fatuma Juma', 'Agnes Mwakalinga'),
+
+        (3, 'David Michael',
+            'Salim Mohamed', 'Charles Mwakipesile'),
+
+        (4, 'Elizabeth Paul',
+            'Asha Said', 'Rose Mwakibete'),
+
+        (5, 'Daniel Robert',
+            'Hamisi Rashid', 'James Mwasongwe'),
+
+        (6, 'Grace Thomas',
+            'Zainabu Omari', 'Lucy Mwakajinga'),
+
+        (7, 'Emmanuel Simon',
+            'Abdul Musa', 'Joseph Mwambela'),
+
+        (8, 'Sarah Martin',
+            'Halima Bakari', 'Esther Mwangala'),
+
+        (9, 'Michael George',
+            'Said Hassan', 'Samuel Mwaipopo'),
+
+        (10, 'Rebecca James',
+             'Mariam Salum', 'Anna Mwakyoma')
+
+) AS c(customer_no, name_a, name_b, name_c)
+
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM customers existing
+    WHERE existing.tenant_id = t.tenant_id
+
+      AND existing.phone =
+          '070099'
+          || LPAD(s.shop_no::TEXT, 2, '0')
+          || LPAD(c.customer_no::TEXT, 2, '0')
+);
