@@ -185,3 +185,58 @@ WHERE NOT EXISTS (
           || LPAD(s.shop_no::TEXT, 2, '0')
           || LPAD(c.customer_no::TEXT, 2, '0')
 );
+
+-- Dataset 04: Products
+
+INSERT INTO products (
+    tenant_id,
+    product_name,
+    unit_price,
+    stock_quantity,
+    is_active
+)
+SELECT
+    t.tenant_id,
+    p.product_name,
+    p.unit_price,
+    p.stock_quantity,
+    TRUE
+
+FROM tenants t
+
+JOIN (
+    VALUES
+        ('Mlimani General Store', '0700000101'),
+        ('Upendo Mini Market', '0700000102'),
+        ('Baraka Shop', '0700000103')
+) AS s(shop_name, phone)
+
+ON t.shop_name = s.shop_name
+AND t.phone = s.phone
+
+CROSS JOIN (
+    VALUES
+        ('Rice 1kg', 3000, 100),
+        ('Sugar 1kg', 3200, 80),
+        ('Cooking Oil 1L', 6500, 60),
+        ('Maize Flour 1kg', 1800, 100),
+        ('Wheat Flour 1kg', 2500, 80),
+        ('Beans 1kg', 3500, 70),
+        ('Salt 500g', 500, 120),
+        ('Bathing Soap', 1500, 100),
+        ('Laundry Soap', 2000, 100),
+        ('Milk 500ml', 1500, 50),
+        ('Tea Leaves 100g', 1200, 60),
+        ('Biscuits', 500, 150),
+        ('Drinking Water 1L', 1000, 100),
+        ('Toothpaste', 2500, 60),
+        ('Soft Drink', 1000, 100)
+
+) AS p(product_name, unit_price, stock_quantity)
+
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM products existing
+    WHERE existing.tenant_id = t.tenant_id
+      AND existing.product_name = p.product_name
+);
