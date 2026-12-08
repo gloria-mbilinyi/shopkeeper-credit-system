@@ -410,3 +410,51 @@ CREATE TABLE IF NOT EXISTS loan_payments (
             )
         )
 );
+
+-- Table 10: Audit Logs
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    log_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT,
+
+    user_id BIGINT,
+
+    action VARCHAR(30) NOT NULL,
+
+    entity_name VARCHAR(100) NOT NULL,
+
+    entity_id BIGINT,
+
+    old_values JSONB,
+
+    new_values JSONB,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_audit_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_audit_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_audit_action
+        CHECK (
+            action IN (
+                'INSERT',
+                'UPDATE',
+                'DELETE',
+                'LOGIN',
+                'LOGOUT',
+                'LOGIN_FAILED'
+            )
+        ),
+
+    CONSTRAINT chk_audit_entity
+        CHECK (LENGTH(TRIM(entity_name)) > 0)
+);
