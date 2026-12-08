@@ -89,3 +89,34 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT chk_password_hash
         CHECK (LENGTH(TRIM(password_hash)) > 0)
 );
+
+-- Table 03: Customers
+
+CREATE TABLE IF NOT EXISTS customers (
+    customer_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT NOT NULL,
+
+    full_name VARCHAR(150) NOT NULL,
+
+    phone VARCHAR(20) NOT NULL,
+
+    address VARCHAR(255),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_customer_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_tenant_customer
+        UNIQUE (tenant_id, customer_id),
+
+    CONSTRAINT chk_customer_name
+        CHECK (LENGTH(TRIM(full_name)) > 0),
+
+    CONSTRAINT chk_customer_phone
+        CHECK (LENGTH(TRIM(phone)) > 0)
+);
