@@ -44,3 +44,49 @@ WHERE stock_quantity <= 50;
 SELECT * FROM customers
 WHERE address = 'Dar es Salaam';
 
+
+-- SECTION 02: CRUD Operations
+
+BEGIN;
+
+-- CREATE
+INSERT INTO customers (
+    tenant_id, full_name, phone, address
+)
+VALUES (
+    (
+        SELECT tenant_id
+        FROM tenants
+        WHERE shop_name = 'Mlimani General Store'
+          AND phone = '0700000101'
+    ),
+    'CRUD Test Customer',
+    '0700999999',
+    'Dar es Salaam'
+)
+RETURNING customer_id AS crud_customer_id
+\gset
+
+-- READ
+SELECT *
+FROM customers
+WHERE customer_id = :crud_customer_id;
+
+-- UPDATE
+UPDATE customers
+SET address = 'Sinza'
+WHERE customer_id = :crud_customer_id
+RETURNING *;
+
+-- DELETE
+DELETE FROM customers
+WHERE customer_id = :crud_customer_id
+RETURNING *;
+
+-- Verify deletion
+SELECT COUNT(*) AS remaining_records
+FROM customers
+WHERE customer_id = :crud_customer_id;
+
+ROLLBACK;
+
