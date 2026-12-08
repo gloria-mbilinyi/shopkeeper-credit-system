@@ -200,6 +200,71 @@ shopkeeper.fn_deduct_inventory();
 
 -- TRIGGER 05: Automatic Audit Logging
 
+
+-- TRIGGER 04: Financial Record Protection
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_protect_financial_records()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+
+    RAISE EXCEPTION
+        'Operation % is prohibited on financial table %',
+        TG_OP,
+        TG_TABLE_NAME
+        USING ERRCODE = '55000';
+
+END;
+$$;
+
+
+-- Install financial protection triggers
+
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+
+    FOR r IN
+
+        SELECT *
+        FROM (
+            VALUES
+                ('credit_sales', 'trg_protect_credit_sales'),
+                ('credit_sale_items', 'trg_protect_credit_items'),
+                ('credit_payments', 'trg_protect_credit_payments'),
+                ('loans', 'trg_protect_loans'),
+                ('loan_payments', 'trg_protect_loan_payments')
+        ) AS tables(table_name, trigger_name)
+
+    LOOP
+
+        EXECUTE format(
+            'DROP TRIGGER IF EXISTS %I ON shopkeeper.%I',
+            r.trigger_name,
+            r.table_name
+        );
+
+        EXECUTE format(
+            'CREATE TRIGGER %I
+             BEFORE UPDATE OR DELETE
+             ON shopkeeper.%I
+             FOR EACH ROW
+             EXECUTE FUNCTION shopkeeper.fn_protect_financial_records()',
+            r.trigger_name,
+            r.table_name
+        );
+
+    END LOOP;
+
+END;
+$$;
+
+
+-- Automatic Audit Logging
+
+
 CREATE OR REPLACE FUNCTION shopkeeper.fn_audit_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -514,4 +579,5 @@ BEGIN
 
 END;
 $$;
+
 
