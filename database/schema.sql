@@ -199,3 +199,44 @@ CREATE TABLE IF NOT EXISTS credit_sales (
     CONSTRAINT chk_credit_sale_dates
         CHECK (due_date >= sale_date)
 );
+
+-- Table 06: Credit Sale Items
+
+CREATE TABLE IF NOT EXISTS credit_sale_items (
+    item_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT NOT NULL,
+
+    sale_id BIGINT NOT NULL,
+
+    product_id BIGINT NOT NULL,
+
+    quantity INTEGER NOT NULL,
+
+    unit_price NUMERIC(14,2) NOT NULL,
+
+    CONSTRAINT fk_credit_item_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_credit_item_sale
+        FOREIGN KEY (tenant_id, sale_id)
+        REFERENCES credit_sales(tenant_id, sale_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_credit_item_product
+        FOREIGN KEY (tenant_id, product_id)
+        REFERENCES products(tenant_id, product_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_credit_item_quantity
+        CHECK (quantity > 0),
+
+    CONSTRAINT chk_credit_item_price
+        CHECK (
+            unit_price > 0
+            AND unit_price <> 'NaN'::NUMERIC
+        )
+);
