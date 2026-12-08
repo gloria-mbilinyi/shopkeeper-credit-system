@@ -550,3 +550,93 @@ LEFT JOIN customer_totals ct
 
 ORDER BY total_outstanding DESC;
 
+
+-- SECTION 11: Overdue Debt Detection
+
+WITH credit_debts AS (
+
+    SELECT
+        s.tenant_id,
+        s.customer_id,
+        s.sale_id AS transaction_id,
+        'CREDIT' AS debt_type,
+        s.due_date,
+
+        COALESCE((
+            SELECT SUM(i.quantity * i.unit_price)
+            FROM credit_sale_items i
+            WHERE i.tenant_id = s.tenant_id
+              AND i.sale_id = s.sale_id
+        ), 0)
+
+        - COALESCE((
+            SELECT SUM(p.amount)
+            FROM credit_payments p
+            WHERE p.tenant_id = s.tenant_id
+              AND p.sale_id = s.sale_id
+        ), 0) AS outstanding_balance
+
+    FROM credit_sales s
+
+),
+
+loan_debts AS (
+
+    SELECT
+        l.tenant_id,
+        l.customer_id,
+        l.loan_id AS transaction_id,
+        'LOAN' AS debt_type,
+        l.due_date,
+
+        l.principal_amount
+        - COALESCE((
+            SELECT SUM(p.amount)
+            FROM loan_payments p
+            WHERE p.tenant_id = l.tenant_id
+              AND p.loan_id = l.loan_id
+        ), 0) AS outstanding_balance
+
+    FROM loans l
+
+),
+
+all_debts AS (
+
+    SELECT * FROM credit_debts
+
+    UNION ALL
+
+    SELECT * FROM loan_debts
+
+)
+
+SELECT
+    t.shop_name,
+    c.full_name,
+    d.transaction_id,
+    d.debt_type,
+    d.due_date,
+    d.outstanding_balance,
+
+    (NOW() AT TIME ZONE 'Africa/Dar_es_Salaam')::DATE
+        - d.due_date AS days_overdue,
+
+    'OVERDUE' AS debt_status
+
+FROM all_debts d
+
+JOIN customers c
+    ON d.tenant_id = c.tenant_id
+    AND d.customer_id = c.customer_id
+
+JOIN tenants t
+    ON d.tenant_id = t.tenant_id
+
+WHERE d.outstanding_balance > 0
+
+  AND d.due_date <
+      (NOW() AT TIME ZONE 'Africa/Dar_es_Salaam')::DATE
+
+ORDER BY days_overdue DESC, outstanding_balance DESC;
+
