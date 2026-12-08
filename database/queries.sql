@@ -640,3 +640,158 @@ WHERE d.outstanding_balance > 0
 
 ORDER BY days_overdue DESC, outstanding_balance DESC;
 
+
+-- SECTION 12: Financial Summary Reports
+
+WITH financial_transactions AS (
+
+    SELECT
+        tenant_id,
+        SUM(quantity * unit_price) AS credit_issued,
+        0::NUMERIC AS credit_repaid,
+        0::NUMERIC AS loans_issued,
+        0::NUMERIC AS loans_repaid
+    FROM credit_sale_items
+    GROUP BY tenant_id
+
+    UNION ALL
+
+    SELECT
+        tenant_id,
+        0,
+        SUM(amount),
+        0,
+        0
+    FROM credit_payments
+    GROUP BY tenant_id
+
+    UNION ALL
+
+    SELECT
+        tenant_id,
+        0,
+        0,
+        SUM(principal_amount),
+        0
+    FROM loans
+    GROUP BY tenant_id
+
+    UNION ALL
+
+    SELECT
+        tenant_id,
+        0,
+        0,
+        0,
+        SUM(amount)
+    FROM loan_payments
+    GROUP BY tenant_id
+
+),
+
+financial_totals AS (
+
+    SELECT
+        tenant_id,
+        SUM(credit_issued) AS total_credit,
+        SUM(credit_repaid) AS credit_paid,
+        SUM(loans_issued) AS total_loans,
+        SUM(loans_repaid) AS loan_paid
+    FROM financial_transactions
+    GROUP BY tenant_id
+
+)
+
+SELECT
+    t.tenant_id,
+    t.shop_name,
+
+    COALESCE(f.total_credit, 0) AS total_credit_sales,
+
+    COALESCE(f.credit_paid, 0) AS credit_repayments,
+
+    COALESCE(f.total_credit, 0)
+        - COALESCE(f.credit_paid, 0)
+        AS outstanding_credit,
+
+    COALESCE(f.total_loans, 0) AS total_loans,
+
+    COALESCE(f.loan_paid, 0) AS loan_repayments,
+
+    COALESCE(f.total_loans, 0)
+        - COALESCE(f.loan_paid, 0)
+        AS outstanding_loans,
+
+    COALESCE(f.credit_paid, 0)
+        + COALESCE(f.loan_paid, 0)
+        AS total_repayments,
+
+    COALESCE(f.total_credit, 0)
+        + COALESCE(f.total_loans, 0)
+        - COALESCE(f.credit_paid, 0)
+        - COALESCE(f.loan_paid, 0)
+        AS total_outstanding
+
+FROM tenants t
+
+LEFT JOIN financial_totals f
+    ON t.tenant_id = f.tenant_id
+
+ORDER BY t.shop_name;
+
+
+-- Monthly repayment reports
+
+WITH all_payments AS (
+
+    SELECT
+        tenant_id,
+        amount,
+        paid_at,
+        'CREDIT' AS payment_type
+    FROM credit_payments
+
+    UNION ALL
+
+    SELECT
+        tenant_id,
+        amount,
+        paid_at,
+        'LOAN' AS payment_type
+    FROM loan_payments
+
+)
+
+SELECT
+    t.shop_name,
+
+    DATE_TRUNC(
+        'month',
+        p.paid_at AT TIME ZONE 'Africa/Dar_es_Salaam'
+    )::DATE AS payment_month,
+
+    COUNT(*) AS total_transactions,
+
+    COALESCE(
+        SUM(p.amount)
+        FILTER (WHERE p.payment_type = 'CREDIT'),
+        0
+    ) AS credit_repayments,
+
+    COALESCE(
+        SUM(p.amount)
+        FILTER (WHERE p.payment_type = 'LOAN'),
+        0
+    ) AS loan_repayments,
+
+    SUM(p.amount) AS total_received
+
+FROM all_payments p
+
+JOIN tenants t
+    ON p.tenant_id = t.tenant_id
+
+GROUP BY t.tenant_id, t.shop_name, payment_month
+
+ORDER BY t.shop_name, payment_month;
+
