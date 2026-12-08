@@ -90,3 +90,53 @@ WHERE customer_id = :crud_customer_id;
 
 ROLLBACK;
 
+
+-- SECTION 03: INNER JOIN
+
+-- Customers and their shops
+
+SELECT
+    t.shop_name,
+    c.customer_id,
+    c.full_name,
+    c.phone
+FROM customers c
+INNER JOIN tenants t
+    ON c.tenant_id = t.tenant_id
+ORDER BY t.shop_name, c.full_name;
+
+
+-- Customers and their loans
+
+SELECT
+    c.full_name,
+    l.loan_id,
+    l.principal_amount,
+    l.due_date
+FROM loans l
+INNER JOIN customers c
+    ON l.tenant_id = c.tenant_id
+    AND l.customer_id = c.customer_id;
+
+
+-- Detailed credit sales
+
+SELECT
+    s.sale_id,
+    c.full_name,
+    p.product_name,
+    i.quantity,
+    i.unit_price,
+    i.quantity * i.unit_price AS subtotal
+FROM credit_sales s
+INNER JOIN customers c
+    ON s.tenant_id = c.tenant_id
+    AND s.customer_id = c.customer_id
+INNER JOIN credit_sale_items i
+    ON s.tenant_id = i.tenant_id
+    AND s.sale_id = i.sale_id
+INNER JOIN products p
+    ON i.tenant_id = p.tenant_id
+    AND i.product_id = p.product_id
+ORDER BY s.sale_id;
+
