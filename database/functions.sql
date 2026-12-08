@@ -35,3 +35,21 @@ AS $$
       AND loan_id = p_loan_id;
 $$;
 
+
+-- FUNCTION 03: Credit Balance
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_credit_balance(
+    p_tenant_id BIGINT,
+    p_sale_id BIGINT
+)
+RETURNS NUMERIC
+LANGUAGE SQL
+STABLE
+SECURITY INVOKER
+AS $$
+    SELECT outstanding_balance
+    FROM shopkeeper.v_credit_balances
+    WHERE tenant_id = p_tenant_id
+      AND sale_id = p_sale_id;
+$$;
+
