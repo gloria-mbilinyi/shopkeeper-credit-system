@@ -295,3 +295,127 @@ REVOKE ALL ON PROCEDURE shopkeeper.sp_create_credit_sale(
     BIGINT, BIGINT, BIGINT, DATE, JSONB, BIGINT
 ) FROM PUBLIC;
 
+
+-- PROCEDURE 04: Record Credit Repayment
+
+CREATE OR REPLACE PROCEDURE shopkeeper.sp_record_credit_payment(
+    IN p_tenant_id BIGINT,
+    IN p_user_id BIGINT,
+    IN p_sale_id BIGINT,
+    IN p_amount NUMERIC,
+    IN p_payment_method TEXT,
+    IN p_reference TEXT,
+    IN p_request_id UUID,
+    INOUT p_payment_id BIGINT
+)
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+    v_total NUMERIC;
+    v_paid NUMERIC;
+    v_balance NUMERIC;
+BEGIN
+
+    PERFORM shopkeeper.fn_assert_actor(
+        p_tenant_id,
+        p_user_id,
+        ARRAY['SHOPKEEPER', 'SHOP_ASSISTANT']
+    );
+
+    IF current_setting('transaction_isolation')
+        <> 'read committed' THEN
+
+        RAISE EXCEPTION
+            'Payment procedure requires READ COMMITTED isolation';
+
+    END IF;
+
+    IF p_amount IS NULL OR NOT (
+        p_amount > 0
+        AND p_amount <= 999999999999.99
+        AND p_amount = ROUND(p_amount, 2)
+    ) THEN
+
+        RAISE EXCEPTION 'Invalid repayment amount'
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    -- Lock the credit sale
+
+    PERFORM 1
+    FROM shopkeeper.credit_sales
+    WHERE tenant_id = p_tenant_id
+      AND sale_id = p_sale_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+
+        RAISE EXCEPTION 'Credit sale not found';
+
+    END IF;
+
+    -- Calculate total credit
+
+    SELECT COALESCE(SUM(quantity * unit_price), 0)
+    INTO v_total
+
+    FROM shopkeeper.credit_sale_items
+    WHERE tenant_id = p_tenant_id
+      AND sale_id = p_sale_id;
+
+    -- Calculate previous payments
+
+    SELECT COALESCE(SUM(amount), 0)
+    INTO v_paid
+
+    FROM shopkeeper.credit_payments
+    WHERE tenant_id = p_tenant_id
+      AND sale_id = p_sale_id;
+
+    v_balance := v_total - v_paid;
+
+    -- Prevent overpayment
+
+    IF p_amount > v_balance THEN
+
+        RAISE EXCEPTION
+            'Payment exceeds outstanding credit balance: %',
+            v_balance
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    INSERT INTO shopkeeper.credit_payments (
+        tenant_id,
+        sale_id,
+        received_by,
+        amount,
+        payment_method,
+        payment_reference,
+        request_id
+    )
+    VALUES (
+        p_tenant_id,
+        p_sale_id,
+        p_user_id,
+        p_amount,
+        p_payment_method,
+        p_reference,
+        p_request_id
+    )
+    RETURNING payment_id INTO p_payment_id;
+
+    RAISE NOTICE
+        'Credit payment recorded. Remaining balance: %',
+        v_balance - p_amount;
+
+END;
+$$;
+
+REVOKE ALL ON PROCEDURE shopkeeper.sp_record_credit_payment(
+    BIGINT, BIGINT, BIGINT, NUMERIC,
+    TEXT, TEXT, UUID, BIGINT
+) FROM PUBLIC;
+
