@@ -432,3 +432,121 @@ LEFT JOIN payment_totals pt
 
 ORDER BY s.tenant_id, s.sale_id;
 
+
+-- SECTION 10: Customer Outstanding Balances
+
+WITH customer_transactions AS (
+
+    -- Goods purchased on credit
+
+    SELECT
+        s.tenant_id,
+        s.customer_id,
+        i.quantity * i.unit_price AS credit_amount,
+        0::NUMERIC AS credit_paid,
+        0::NUMERIC AS loan_amount,
+        0::NUMERIC AS loan_paid
+    FROM credit_sales s
+    JOIN credit_sale_items i
+        ON s.tenant_id = i.tenant_id
+        AND s.sale_id = i.sale_id
+
+    UNION ALL
+
+    -- Credit repayments
+
+    SELECT
+        s.tenant_id,
+        s.customer_id,
+        0,
+        p.amount,
+        0,
+        0
+    FROM credit_sales s
+    JOIN credit_payments p
+        ON s.tenant_id = p.tenant_id
+        AND s.sale_id = p.sale_id
+
+    UNION ALL
+
+    -- Cash loans
+
+    SELECT
+        tenant_id,
+        customer_id,
+        0,
+        0,
+        principal_amount,
+        0
+    FROM loans
+
+    UNION ALL
+
+    -- Loan repayments
+
+    SELECT
+        l.tenant_id,
+        l.customer_id,
+        0,
+        0,
+        0,
+        p.amount
+    FROM loans l
+    JOIN loan_payments p
+        ON l.tenant_id = p.tenant_id
+        AND l.loan_id = p.loan_id
+
+),
+
+customer_totals AS (
+
+    SELECT
+        tenant_id,
+        customer_id,
+        SUM(credit_amount) AS total_credit,
+        SUM(credit_paid) AS credit_repaid,
+        SUM(loan_amount) AS total_loans,
+        SUM(loan_paid) AS loan_repaid
+    FROM customer_transactions
+    GROUP BY tenant_id, customer_id
+
+)
+
+SELECT
+    t.shop_name,
+    c.customer_id,
+    c.full_name,
+
+    COALESCE(ct.total_credit, 0) AS total_credit,
+
+    COALESCE(ct.credit_repaid, 0) AS credit_repaid,
+
+    COALESCE(ct.total_credit, 0)
+        - COALESCE(ct.credit_repaid, 0)
+        AS credit_balance,
+
+    COALESCE(ct.total_loans, 0) AS total_loans,
+
+    COALESCE(ct.loan_repaid, 0) AS loan_repaid,
+
+    COALESCE(ct.total_loans, 0)
+        - COALESCE(ct.loan_repaid, 0)
+        AS loan_balance,
+
+    COALESCE(ct.total_credit, 0)
+        - COALESCE(ct.credit_repaid, 0)
+        + COALESCE(ct.total_loans, 0)
+        - COALESCE(ct.loan_repaid, 0)
+        AS total_outstanding
+
+FROM customers c
+
+JOIN tenants t
+    ON c.tenant_id = t.tenant_id
+
+LEFT JOIN customer_totals ct
+    ON c.tenant_id = ct.tenant_id
+    AND c.customer_id = ct.customer_id
+
+ORDER BY total_outstanding DESC;
+
