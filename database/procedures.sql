@@ -86,3 +86,65 @@ REVOKE ALL ON PROCEDURE shopkeeper.sp_register_customer(
     BIGINT, BIGINT, TEXT, TEXT, TEXT, BIGINT
 ) FROM PUBLIC;
 
+
+-- PROCEDURE 02: Issue Cash Loan
+
+CREATE OR REPLACE PROCEDURE shopkeeper.sp_issue_loan(
+    IN p_tenant_id BIGINT,
+    IN p_user_id BIGINT,
+    IN p_customer_id BIGINT,
+    IN p_amount NUMERIC,
+    IN p_due_date DATE,
+    INOUT p_loan_id BIGINT
+)
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+BEGIN
+
+    PERFORM shopkeeper.fn_assert_actor(
+        p_tenant_id,
+        p_user_id,
+        ARRAY['SHOPKEEPER']
+    );
+
+    IF p_amount IS NULL OR NOT (
+        p_amount > 0
+        AND p_amount <= 999999999999.99
+        AND p_amount = ROUND(p_amount, 2)
+    ) THEN
+
+        RAISE EXCEPTION 'Invalid loan amount'
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    INSERT INTO shopkeeper.loans (
+        tenant_id,
+        customer_id,
+        created_by,
+        principal_amount,
+        issue_date,
+        due_date
+    )
+    VALUES (
+        p_tenant_id,
+        p_customer_id,
+        p_user_id,
+        p_amount,
+        (NOW() AT TIME ZONE 'Africa/Dar_es_Salaam')::DATE,
+        p_due_date
+    )
+    RETURNING loan_id INTO p_loan_id;
+
+    RAISE NOTICE
+        'Loan issued successfully. Loan ID: %',
+        p_loan_id;
+
+END;
+$$;
+
+REVOKE ALL ON PROCEDURE shopkeeper.sp_issue_loan(
+    BIGINT, BIGINT, BIGINT, NUMERIC, DATE, BIGINT
+) FROM PUBLIC;
+
