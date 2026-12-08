@@ -240,3 +240,51 @@ CREATE TABLE IF NOT EXISTS credit_sale_items (
             AND unit_price <> 'NaN'::NUMERIC
         )
 );
+
+-- Table 07: Loans
+
+CREATE TABLE IF NOT EXISTS loans (
+    loan_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT NOT NULL,
+
+    customer_id BIGINT NOT NULL,
+
+    created_by BIGINT NOT NULL,
+
+    principal_amount NUMERIC(14,2) NOT NULL,
+
+    issue_date DATE NOT NULL DEFAULT CURRENT_DATE,
+
+    due_date DATE NOT NULL,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_loan_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_loan_customer
+        FOREIGN KEY (tenant_id, customer_id)
+        REFERENCES customers(tenant_id, customer_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_loan_user
+        FOREIGN KEY (tenant_id, created_by)
+        REFERENCES users(tenant_id, user_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_tenant_loan
+        UNIQUE (tenant_id, loan_id),
+
+    CONSTRAINT chk_loan_amount
+        CHECK (
+            principal_amount > 0
+            AND principal_amount <> 'NaN'::NUMERIC
+        ),
+
+    CONSTRAINT chk_loan_dates
+        CHECK (due_date >= issue_date)
+);
