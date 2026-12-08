@@ -419,3 +419,121 @@ REVOKE ALL ON PROCEDURE shopkeeper.sp_record_credit_payment(
     TEXT, TEXT, UUID, BIGINT
 ) FROM PUBLIC;
 
+
+-- PROCEDURE 05: Record Loan Repayment
+
+CREATE OR REPLACE PROCEDURE shopkeeper.sp_record_loan_payment(
+    IN p_tenant_id BIGINT,
+    IN p_user_id BIGINT,
+    IN p_loan_id BIGINT,
+    IN p_amount NUMERIC,
+    IN p_payment_method TEXT,
+    IN p_reference TEXT,
+    IN p_request_id UUID,
+    INOUT p_payment_id BIGINT
+)
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+    v_principal NUMERIC;
+    v_paid NUMERIC;
+    v_balance NUMERIC;
+BEGIN
+
+    PERFORM shopkeeper.fn_assert_actor(
+        p_tenant_id,
+        p_user_id,
+        ARRAY['SHOPKEEPER', 'SHOP_ASSISTANT']
+    );
+
+    IF current_setting('transaction_isolation')
+        <> 'read committed' THEN
+
+        RAISE EXCEPTION
+            'Payment procedure requires READ COMMITTED isolation';
+
+    END IF;
+
+    IF p_amount IS NULL OR NOT (
+        p_amount > 0
+        AND p_amount <= 999999999999.99
+        AND p_amount = ROUND(p_amount, 2)
+    ) THEN
+
+        RAISE EXCEPTION 'Invalid repayment amount'
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    -- Lock the related loan
+
+    SELECT principal_amount
+    INTO v_principal
+
+    FROM shopkeeper.loans
+    WHERE tenant_id = p_tenant_id
+      AND loan_id = p_loan_id
+
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+
+        RAISE EXCEPTION 'Loan not found';
+
+    END IF;
+
+    -- Calculate previous repayments
+
+    SELECT COALESCE(SUM(amount), 0)
+    INTO v_paid
+
+    FROM shopkeeper.loan_payments
+    WHERE tenant_id = p_tenant_id
+      AND loan_id = p_loan_id;
+
+    v_balance := v_principal - v_paid;
+
+    -- Prevent overpayment
+
+    IF p_amount > v_balance THEN
+
+        RAISE EXCEPTION
+            'Payment exceeds outstanding loan balance: %',
+            v_balance
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    INSERT INTO shopkeeper.loan_payments (
+        tenant_id,
+        loan_id,
+        received_by,
+        amount,
+        payment_method,
+        payment_reference,
+        request_id
+    )
+    VALUES (
+        p_tenant_id,
+        p_loan_id,
+        p_user_id,
+        p_amount,
+        p_payment_method,
+        p_reference,
+        p_request_id
+    )
+    RETURNING payment_id INTO p_payment_id;
+
+    RAISE NOTICE
+        'Loan payment recorded. Remaining balance: %',
+        v_balance - p_amount;
+
+END;
+$$;
+
+REVOKE ALL ON PROCEDURE shopkeeper.sp_record_loan_payment(
+    BIGINT, BIGINT, BIGINT, NUMERIC,
+    TEXT, TEXT, UUID, BIGINT
+) FROM PUBLIC;
+
