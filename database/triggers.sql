@@ -77,3 +77,76 @@ FOR EACH ROW
 EXECUTE FUNCTION
 shopkeeper.fn_prevent_credit_overpayment();
 
+
+-- TRIGGER 02: Prevent Loan Overpayment
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_prevent_loan_overpayment()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+DECLARE
+    v_principal NUMERIC;
+    v_paid NUMERIC;
+BEGIN
+
+    IF current_setting('transaction_isolation')
+        <> 'read committed' THEN
+
+        RAISE EXCEPTION
+            'Loan payments require READ COMMITTED isolation';
+
+    END IF;
+
+    -- Lock the related loan
+
+    SELECT principal_amount
+    INTO v_principal
+
+    FROM shopkeeper.loans
+    WHERE tenant_id = NEW.tenant_id
+      AND loan_id = NEW.loan_id
+
+    FOR NO KEY UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Loan not found';
+    END IF;
+
+    -- Calculate total repayments
+
+    SELECT COALESCE(SUM(amount), 0)
+    INTO v_paid
+
+    FROM shopkeeper.loan_payments
+    WHERE tenant_id = NEW.tenant_id
+      AND loan_id = NEW.loan_id;
+
+    IF v_paid > v_principal THEN
+
+        RAISE EXCEPTION
+            'Loan overpayment: total paid % exceeds principal %',
+            v_paid, v_principal
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+DROP TRIGGER IF EXISTS trg_prevent_loan_overpayment
+ON shopkeeper.loan_payments;
+
+CREATE TRIGGER trg_prevent_loan_overpayment
+
+AFTER INSERT
+ON shopkeeper.loan_payments
+
+FOR EACH ROW
+
+EXECUTE FUNCTION
+shopkeeper.fn_prevent_loan_overpayment();
+
