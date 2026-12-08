@@ -242,3 +242,60 @@ SELECT
     SUM(stock_quantity * unit_price) AS inventory_value
 FROM products;
 
+
+-- SECTION 07: GROUP BY and HAVING
+
+-- Customers per shop
+
+SELECT
+    t.shop_name,
+    COUNT(c.customer_id) AS total_customers
+FROM tenants t
+LEFT JOIN customers c
+    ON t.tenant_id = c.tenant_id
+GROUP BY t.tenant_id, t.shop_name;
+
+
+-- Loan amounts per shop
+
+SELECT
+    t.shop_name,
+    COUNT(l.loan_id) AS total_loans,
+    SUM(l.principal_amount) AS total_amount
+FROM tenants t
+JOIN loans l
+    ON t.tenant_id = l.tenant_id
+GROUP BY t.tenant_id, t.shop_name;
+
+
+-- Customers with multiple credit sales
+
+SELECT
+    customer_id,
+    COUNT(*) AS total_sales
+FROM credit_sales
+GROUP BY customer_id
+HAVING COUNT(*) > 1;
+
+
+-- Shops issuing loans above TZS 400,000
+
+SELECT
+    t.shop_name,
+    SUM(l.principal_amount) AS total_amount
+FROM tenants t
+JOIN loans l
+    ON t.tenant_id = l.tenant_id
+GROUP BY t.tenant_id, t.shop_name
+HAVING SUM(l.principal_amount) > 400000;
+
+
+-- Repayments by payment method
+
+SELECT
+    payment_method,
+    COUNT(*) AS total_payments,
+    SUM(amount) AS total_amount
+FROM credit_payments
+GROUP BY payment_method;
+
