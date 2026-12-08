@@ -59,3 +59,106 @@ $$;
 
 GRANT shopkeeper_app TO shopkeeper_runtime;
 
+
+-- SECTION 02: Database Privileges
+
+REVOKE ALL ON SCHEMA shopkeeper
+FROM PUBLIC, shopkeeper_app, shopkeeper_runtime;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA shopkeeper
+FROM PUBLIC, shopkeeper_app, shopkeeper_runtime;
+
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA shopkeeper
+FROM PUBLIC, shopkeeper_app, shopkeeper_runtime;
+
+REVOKE ALL ON ALL ROUTINES IN SCHEMA shopkeeper
+FROM PUBLIC, shopkeeper_app, shopkeeper_runtime;
+
+
+-- Restrict access to the project database
+
+REVOKE CONNECT, TEMPORARY
+ON DATABASE shopkeeper_credit_db
+FROM PUBLIC;
+
+GRANT CONNECT
+ON DATABASE shopkeeper_credit_db
+TO shopkeeper_app;
+
+
+-- Enable default-deny row-level security
+
+DO $$
+DECLARE
+    v_table TEXT;
+BEGIN
+
+    FOREACH v_table IN ARRAY ARRAY[
+        'tenants',
+        'users',
+        'customers',
+        'products',
+        'credit_sales',
+        'credit_sale_items',
+        'loans',
+        'credit_payments',
+        'loan_payments',
+        'audit_logs'
+    ]
+    LOOP
+
+        EXECUTE format(
+            'ALTER TABLE shopkeeper.%I ENABLE ROW LEVEL SECURITY',
+            v_table
+        );
+
+        EXECUTE format(
+            'ALTER TABLE shopkeeper.%I FORCE ROW LEVEL SECURITY',
+            v_table
+        );
+
+    END LOOP;
+
+END;
+$$;
+
+
+-- Allow schema access without object creation
+
+GRANT USAGE ON SCHEMA shopkeeper
+TO shopkeeper_app;
+
+
+-- Grant read-only access to business tables
+
+GRANT SELECT ON
+    shopkeeper.tenants,
+    shopkeeper.customers,
+    shopkeeper.products,
+    shopkeeper.credit_sales,
+    shopkeeper.credit_sale_items,
+    shopkeeper.loans,
+    shopkeeper.credit_payments,
+    shopkeeper.loan_payments
+TO shopkeeper_app;
+
+
+-- Grant read-only access to financial views
+
+GRANT SELECT ON
+    shopkeeper.v_credit_balances,
+    shopkeeper.v_loan_balances,
+    shopkeeper.v_customer_debts,
+    shopkeeper.v_overdue_debts,
+    shopkeeper.v_tenant_dashboard
+TO shopkeeper_app;
+
+
+-- Grant approved balance functions
+
+GRANT EXECUTE ON FUNCTION
+    shopkeeper.fn_customer_balance(BIGINT, BIGINT),
+    shopkeeper.fn_credit_balance(BIGINT, BIGINT),
+    shopkeeper.fn_loan_balance(BIGINT, BIGINT)
+TO shopkeeper_app;
+
