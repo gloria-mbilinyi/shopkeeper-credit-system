@@ -120,3 +120,42 @@ CREATE TABLE IF NOT EXISTS customers (
     CONSTRAINT chk_customer_phone
         CHECK (LENGTH(TRIM(phone)) > 0)
 );
+
+-- Table 04: Products
+
+CREATE TABLE IF NOT EXISTS products (
+    product_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT NOT NULL,
+
+    product_name VARCHAR(150) NOT NULL,
+
+    unit_price NUMERIC(14,2) NOT NULL,
+
+    stock_quantity INTEGER NOT NULL DEFAULT 0,
+
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_product_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_tenant_product
+        UNIQUE (tenant_id, product_id),
+
+    CONSTRAINT chk_product_name
+        CHECK (LENGTH(TRIM(product_name)) > 0),
+
+    CONSTRAINT chk_product_price
+        CHECK (
+            unit_price > 0
+            AND unit_price <> 'NaN'::NUMERIC
+        ),
+
+    CONSTRAINT chk_product_stock
+        CHECK (stock_quantity >= 0)
+);
