@@ -140,3 +140,54 @@ INNER JOIN products p
     AND i.product_id = p.product_id
 ORDER BY s.sale_id;
 
+
+-- SECTION 04: LEFT JOIN and RIGHT JOIN
+
+-- All credit sales including those without payments
+
+SELECT
+    s.sale_id,
+    s.customer_id,
+    p.payment_id,
+    p.amount
+FROM credit_sales s
+LEFT JOIN credit_payments p
+    ON s.tenant_id = p.tenant_id
+    AND s.sale_id = p.sale_id;
+
+
+-- Credit sales without repayments
+
+SELECT
+    s.sale_id,
+    s.customer_id,
+    s.due_date
+FROM credit_sales s
+LEFT JOIN credit_payments p
+    ON s.tenant_id = p.tenant_id
+    AND s.sale_id = p.sale_id
+WHERE p.payment_id IS NULL;
+
+
+-- All users including platform administrator
+
+SELECT
+    u.full_name,
+    u.role,
+    t.shop_name
+FROM tenants t
+RIGHT JOIN users u
+    ON t.tenant_id = u.tenant_id;
+
+
+-- Products never sold on credit
+
+SELECT
+    p.product_name,
+    p.stock_quantity
+FROM products p
+LEFT JOIN credit_sale_items i
+    ON p.tenant_id = i.tenant_id
+    AND p.product_id = i.product_id
+WHERE i.item_id IS NULL;
+
