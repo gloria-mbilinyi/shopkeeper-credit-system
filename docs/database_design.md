@@ -74,3 +74,20 @@ Python FastAPI.
 
 Data Layer:
 PostgreSQL and Psycopg.
+
+## Credit Sale Finalization Metadata
+
+The credit_sales table includes an internal creation_xid
+column of PostgreSQL type XID8.
+
+The column is assigned automatically using
+pg_current_xact_id().
+
+It prevents additional items from being inserted into
+credit sales created in previous transactions.
+
+A deferred constraint trigger ensures that every new
+credit sale contains at least one item before commit.
+
+Financial tables also reject TRUNCATE operations.
+

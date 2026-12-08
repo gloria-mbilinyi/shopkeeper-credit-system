@@ -345,7 +345,7 @@ BEGIN
     FROM shopkeeper.credit_sales
     WHERE tenant_id = p_tenant_id
       AND sale_id = p_sale_id
-    FOR UPDATE;
+    FOR NO KEY UPDATE;
 
     IF NOT FOUND THEN
 
@@ -472,7 +472,7 @@ BEGIN
     WHERE tenant_id = p_tenant_id
       AND loan_id = p_loan_id
 
-    FOR UPDATE;
+    FOR NO KEY UPDATE;
 
     IF NOT FOUND THEN
 
@@ -533,5 +533,6 @@ REVOKE ALL ON PROCEDURE shopkeeper.sp_record_loan_payment(
     BIGINT, BIGINT, BIGINT, NUMERIC,
     TEXT, TEXT, UUID, BIGINT
 ) FROM PUBLIC;
+
 
 

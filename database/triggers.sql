@@ -340,3 +340,178 @@ ON shopkeeper.audit_logs
 FOR EACH ROW
 EXECUTE FUNCTION shopkeeper.fn_protect_financial_records();
 
+
+-- TRIGGER 06: Credit Sale Completeness
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_validate_credit_sale()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM shopkeeper.credit_sale_items
+        WHERE tenant_id = NEW.tenant_id
+          AND sale_id = NEW.sale_id
+    ) THEN
+
+        RAISE EXCEPTION
+            'Credit sale % must contain at least one item',
+            NEW.sale_id
+            USING ERRCODE = '23514';
+
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+DROP TRIGGER IF EXISTS trg_credit_sale_has_items
+ON shopkeeper.credit_sales;
+
+CREATE CONSTRAINT TRIGGER trg_credit_sale_has_items
+
+AFTER INSERT
+ON shopkeeper.credit_sales
+
+DEFERRABLE INITIALLY DEFERRED
+
+FOR EACH ROW
+
+EXECUTE FUNCTION
+shopkeeper.fn_validate_credit_sale();
+
+
+-- Assign a reliable creation transaction ID
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_set_sale_creation_xid()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+
+    NEW.creation_xid := pg_current_xact_id();
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+DROP TRIGGER IF EXISTS trg_set_sale_creation_xid
+ON shopkeeper.credit_sales;
+
+CREATE TRIGGER trg_set_sale_creation_xid
+
+BEFORE INSERT
+ON shopkeeper.credit_sales
+
+FOR EACH ROW
+
+EXECUTE FUNCTION
+shopkeeper.fn_set_sale_creation_xid();
+
+
+-- Prevent additional items on finalized credit sales
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_guard_credit_items()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_creation_xid XID8;
+BEGIN
+
+    SELECT creation_xid
+    INTO v_creation_xid
+    FROM shopkeeper.credit_sales
+    WHERE tenant_id = NEW.tenant_id
+      AND sale_id = NEW.sale_id
+    FOR NO KEY UPDATE;
+
+    IF NOT FOUND THEN
+
+        RAISE EXCEPTION 'Credit sale not found'
+            USING ERRCODE = '23503';
+
+    END IF;
+
+    IF v_creation_xid <> pg_current_xact_id() THEN
+
+        RAISE EXCEPTION
+            'Cannot add items to a finalized credit sale'
+            USING ERRCODE = '55000';
+
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM shopkeeper.credit_payments
+        WHERE tenant_id = NEW.tenant_id
+          AND sale_id = NEW.sale_id
+    ) THEN
+
+        RAISE EXCEPTION
+            'Cannot add items after repayment'
+            USING ERRCODE = '55000';
+
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+DROP TRIGGER IF EXISTS trg_guard_credit_items
+ON shopkeeper.credit_sale_items;
+
+CREATE TRIGGER trg_guard_credit_items
+
+BEFORE INSERT
+ON shopkeeper.credit_sale_items
+
+FOR EACH ROW
+
+EXECUTE FUNCTION
+shopkeeper.fn_guard_credit_items();
+
+
+-- Protect financial records from TRUNCATE
+
+DO $$
+DECLARE
+    v_table TEXT;
+BEGIN
+
+    FOREACH v_table IN ARRAY ARRAY[
+        'credit_sales',
+        'credit_sale_items',
+        'credit_payments',
+        'loans',
+        'loan_payments',
+        'audit_logs'
+    ]
+    LOOP
+
+        EXECUTE format(
+            'DROP TRIGGER IF EXISTS trg_protect_truncate ON shopkeeper.%I',
+            v_table
+        );
+
+        EXECUTE format(
+            'CREATE TRIGGER trg_protect_truncate
+             BEFORE TRUNCATE ON shopkeeper.%I
+             FOR EACH STATEMENT
+             EXECUTE FUNCTION shopkeeper.fn_protect_financial_records()',
+            v_table
+        );
+
+    END LOOP;
+
+END;
+$$;
+

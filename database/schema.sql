@@ -458,3 +458,11 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     CONSTRAINT chk_audit_entity
         CHECK (LENGTH(TRIM(entity_name)) > 0)
 );
+
+-- Credit sale transaction finalization metadata
+
+ALTER TABLE shopkeeper.credit_sales
+
+ADD COLUMN IF NOT EXISTS creation_xid XID8
+NOT NULL DEFAULT pg_current_xact_id();
+

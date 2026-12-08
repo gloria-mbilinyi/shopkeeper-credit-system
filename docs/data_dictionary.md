@@ -174,3 +174,10 @@ Mobile money payments require a payment reference.
 - Application connections must use restricted roles.
 - Financial operations must use database transactions.
 - Audit actor authorization must be enforced.
+
+## Credit Sales - Additional Internal Column
+
+| Column | Data Type | Constraints | Description |
+|---|---|---|---|
+| creation_xid | XID8 | NOT NULL, automatic | Creation transaction identifier |
+
