@@ -394,3 +394,52 @@ FROM stock_changes s
 WHERE p.tenant_id = s.tenant_id
   AND p.product_id = s.product_id;
 
+
+-- Dataset 07: Cash Loans
+
+INSERT INTO loans (
+    tenant_id,
+    customer_id,
+    created_by,
+    principal_amount,
+    issue_date,
+    due_date
+)
+SELECT
+    c.tenant_id,
+    c.customer_id,
+    c.user_id,
+
+    20000 + (c.customer_no * 5000),
+
+    DATE '2026-11-20',
+
+    CASE
+        WHEN c.customer_no % 2 = 0
+        THEN DATE '2026-12-30'
+        ELSE DATE '2026-12-04'
+    END
+
+FROM pg_temp.seed_demo_customers c
+
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM loans existing
+    WHERE existing.tenant_id = c.tenant_id
+      AND existing.customer_id = c.customer_id
+      AND existing.issue_date = DATE '2026-11-20'
+);
+
+
+CREATE TEMP VIEW seed_demo_loans AS
+SELECT
+    l.loan_id,
+    l.principal_amount,
+    c.*
+FROM pg_temp.seed_demo_customers c
+
+JOIN loans l
+    ON l.tenant_id = c.tenant_id
+    AND l.customer_id = c.customer_id
+    AND l.issue_date = DATE '2026-11-20';
+
