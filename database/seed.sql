@@ -240,3 +240,94 @@ WHERE NOT EXISTS (
     WHERE existing.tenant_id = t.tenant_id
       AND existing.product_name = p.product_name
 );
+
+-- Dataset 05: Credit Sales
+
+-- Temporary view identifying demo customers and shopkeepers.
+
+CREATE TEMP VIEW seed_demo_customers AS
+SELECT
+    t.tenant_id,
+    c.customer_id,
+    u.user_id,
+    s.shop_no,
+    n.customer_no
+FROM (
+    VALUES
+        (1, 'Mlimani General Store', '0700000101',
+         'amani@example.test'),
+
+        (2, 'Upendo Mini Market', '0700000102',
+         'juma@example.test'),
+
+        (3, 'Baraka Shop', '0700000103',
+         'joseph@example.test')
+) AS s(shop_no, shop_name, phone, email)
+
+JOIN tenants t
+    ON t.shop_name = s.shop_name
+    AND t.phone = s.phone
+
+JOIN users u
+    ON u.tenant_id = t.tenant_id
+    AND u.email = s.email
+
+CROSS JOIN generate_series(1, 10) AS n(customer_no)
+
+JOIN customers c
+    ON c.tenant_id = t.tenant_id
+    AND c.phone =
+        '070099'
+        || LPAD(s.shop_no::TEXT, 2, '0')
+        || LPAD(n.customer_no::TEXT, 2, '0');
+
+
+CREATE TEMP VIEW seed_sale_plan AS
+SELECT
+    c.*,
+    d.sale_no,
+    d.sale_date,
+    d.due_date
+FROM pg_temp.seed_demo_customers c
+
+CROSS JOIN (
+    VALUES
+        (1, DATE '2026-11-18', DATE '2026-12-02'),
+        (2, DATE '2026-12-03', DATE '2026-12-31')
+) AS d(sale_no, sale_date, due_date);
+
+
+INSERT INTO credit_sales (
+    tenant_id,
+    customer_id,
+    created_by,
+    sale_date,
+    due_date
+)
+SELECT
+    s.tenant_id,
+    s.customer_id,
+    s.user_id,
+    s.sale_date,
+    s.due_date
+FROM pg_temp.seed_sale_plan s
+
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM credit_sales existing
+    WHERE existing.tenant_id = s.tenant_id
+      AND existing.customer_id = s.customer_id
+      AND existing.sale_date = s.sale_date
+);
+
+
+CREATE TEMP VIEW seed_demo_sales AS
+SELECT
+    cs.sale_id,
+    s.*
+FROM pg_temp.seed_sale_plan s
+JOIN credit_sales cs
+    ON cs.tenant_id = s.tenant_id
+    AND cs.customer_id = s.customer_id
+    AND cs.sale_date = s.sale_date;
+
