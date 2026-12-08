@@ -288,3 +288,64 @@ CREATE TABLE IF NOT EXISTS loans (
     CONSTRAINT chk_loan_dates
         CHECK (due_date >= issue_date)
 );
+
+-- Table 08: Credit Payments
+
+CREATE TABLE IF NOT EXISTS credit_payments (
+    payment_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT NOT NULL,
+
+    sale_id BIGINT NOT NULL,
+
+    received_by BIGINT NOT NULL,
+
+    amount NUMERIC(14,2) NOT NULL,
+
+    payment_method VARCHAR(20) NOT NULL,
+
+    payment_reference VARCHAR(100),
+
+    request_id UUID NOT NULL,
+
+    paid_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_credit_payment_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_credit_payment_sale
+        FOREIGN KEY (tenant_id, sale_id)
+        REFERENCES credit_sales(tenant_id, sale_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_credit_payment_user
+        FOREIGN KEY (tenant_id, received_by)
+        REFERENCES users(tenant_id, user_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_credit_payment_request
+        UNIQUE (tenant_id, request_id),
+
+    CONSTRAINT chk_credit_payment_amount
+        CHECK (
+            amount > 0
+            AND amount <> 'NaN'::NUMERIC
+        ),
+
+    CONSTRAINT chk_credit_payment_method
+        CHECK (
+            payment_method IN ('CASH', 'MOBILE_MONEY')
+        ),
+
+    CONSTRAINT chk_credit_payment_reference
+        CHECK (
+            payment_method <> 'MOBILE_MONEY'
+            OR (
+                payment_reference IS NOT NULL
+                AND LENGTH(TRIM(payment_reference)) > 0
+            )
+        )
+);
