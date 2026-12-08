@@ -299,3 +299,84 @@ SELECT
 FROM credit_payments
 GROUP BY payment_method;
 
+
+-- SECTION 08: Subqueries
+
+-- Loans above the overall average
+
+SELECT
+    loan_id,
+    customer_id,
+    principal_amount
+FROM loans
+WHERE principal_amount > (
+    SELECT AVG(principal_amount)
+    FROM loans
+);
+
+
+-- Customers who have borrowed cash
+
+SELECT
+    customer_id,
+    full_name,
+    phone
+FROM customers c
+WHERE EXISTS (
+    SELECT 1
+    FROM loans l
+    WHERE l.tenant_id = c.tenant_id
+      AND l.customer_id = c.customer_id
+);
+
+
+-- Products never sold on credit
+
+SELECT
+    product_id,
+    product_name,
+    unit_price
+FROM products p
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM credit_sale_items i
+    WHERE i.tenant_id = p.tenant_id
+      AND i.product_id = p.product_id
+);
+
+
+-- Correlated subquery:
+-- Loans above their own shop average
+
+SELECT
+    l.loan_id,
+    l.tenant_id,
+    l.customer_id,
+    l.principal_amount
+FROM loans l
+WHERE l.principal_amount > (
+    SELECT AVG(other.principal_amount)
+    FROM loans other
+    WHERE other.tenant_id = l.tenant_id
+);
+
+
+-- Customers with outstanding cash loans
+
+SELECT
+    c.customer_id,
+    c.full_name
+FROM customers c
+WHERE EXISTS (
+    SELECT 1
+    FROM loans l
+    WHERE l.tenant_id = c.tenant_id
+      AND l.customer_id = c.customer_id
+      AND l.principal_amount > (
+          SELECT COALESCE(SUM(p.amount), 0)
+          FROM loan_payments p
+          WHERE p.tenant_id = l.tenant_id
+            AND p.loan_id = l.loan_id
+      )
+);
+
