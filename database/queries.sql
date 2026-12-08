@@ -191,3 +191,26 @@ LEFT JOIN credit_sale_items i
     AND p.product_id = i.product_id
 WHERE i.item_id IS NULL;
 
+
+-- SECTION 05: FULL OUTER JOIN
+
+SELECT
+    COALESCE(c.tenant_id, l.tenant_id) AS tenant_id,
+    COALESCE(c.customer_id, l.customer_id) AS customer_id,
+    COALESCE(c.total_sales, 0) AS total_credit_sales,
+    COALESCE(l.total_loans, 0) AS total_loans
+FROM (
+    SELECT tenant_id, customer_id,
+           COUNT(*) AS total_sales
+    FROM credit_sales
+    GROUP BY tenant_id, customer_id
+) c
+FULL OUTER JOIN (
+    SELECT tenant_id, customer_id,
+           COUNT(*) AS total_loans
+    FROM loans
+    GROUP BY tenant_id, customer_id
+) l
+ON c.tenant_id = l.tenant_id
+AND c.customer_id = l.customer_id;
+
