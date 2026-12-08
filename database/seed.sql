@@ -547,3 +547,77 @@ WHERE
 
 ON CONFLICT (tenant_id, request_id) DO NOTHING;
 
+
+-- Dataset 09: Loan Repayments
+
+INSERT INTO loan_payments (
+    tenant_id,
+    loan_id,
+    received_by,
+    amount,
+    payment_method,
+    payment_reference,
+    request_id,
+    paid_at
+)
+SELECT
+    l.tenant_id,
+    l.loan_id,
+    l.user_id,
+
+    ROUND(l.principal_amount * p.fraction, 2),
+
+    CASE
+        WHEN p.payment_no = 1 THEN 'CASH'
+        ELSE 'MOBILE_MONEY'
+    END,
+
+    CASE
+        WHEN p.payment_no = 2
+        THEN 'DEMO-LN-' || l.loan_id || '-2'
+        ELSE NULL
+    END,
+
+    MD5(
+        'demo-loan-v1-'
+        || l.loan_id
+        || '-'
+        || p.payment_no
+    )::UUID,
+
+    p.paid_at
+
+FROM pg_temp.seed_demo_loans l
+
+CROSS JOIN LATERAL (
+    VALUES
+        (
+            1,
+            0.50,
+            TIMESTAMPTZ '2026-11-25 09:00:00+03'
+        ),
+
+        (
+            2,
+
+            CASE
+                WHEN l.customer_no % 2 = 0 THEN 0.50
+                ELSE 0.25
+            END,
+
+            TIMESTAMPTZ '2026-12-02 15:00:00+03'
+        )
+
+) AS p(payment_no, fraction, paid_at)
+
+WHERE
+    p.payment_no = 1
+
+    OR l.customer_no <=
+        CASE
+            WHEN l.shop_no = 3 THEN 6
+            ELSE 7
+        END
+
+ON CONFLICT (tenant_id, request_id) DO NOTHING;
+
