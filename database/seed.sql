@@ -443,3 +443,107 @@ JOIN loans l
     AND l.customer_id = c.customer_id
     AND l.issue_date = DATE '2026-11-20';
 
+
+-- Dataset 08: Credit Repayments
+
+WITH sale_totals AS (
+
+    SELECT
+        tenant_id,
+        sale_id,
+        SUM(quantity * unit_price) AS total_amount
+
+    FROM credit_sale_items
+    GROUP BY tenant_id, sale_id
+)
+
+INSERT INTO credit_payments (
+    tenant_id,
+    sale_id,
+    received_by,
+    amount,
+    payment_method,
+    payment_reference,
+    request_id,
+    paid_at
+)
+SELECT
+    s.tenant_id,
+    s.sale_id,
+    s.user_id,
+
+    ROUND(st.total_amount * p.fraction, 2),
+
+    CASE
+        WHEN p.payment_no = 1 THEN 'CASH'
+        ELSE 'MOBILE_MONEY'
+    END,
+
+    CASE
+        WHEN p.payment_no = 2
+        THEN 'DEMO-CR-' || s.sale_id || '-2'
+        ELSE NULL
+    END,
+
+    MD5(
+        'demo-credit-v1-'
+        || s.sale_id
+        || '-'
+        || p.payment_no
+    )::UUID,
+
+    p.paid_at
+
+FROM pg_temp.seed_demo_sales s
+
+JOIN sale_totals st
+    ON st.tenant_id = s.tenant_id
+    AND st.sale_id = s.sale_id
+
+CROSS JOIN LATERAL (
+    VALUES
+        (
+            1,
+
+            CASE
+                WHEN s.sale_no = 1 THEN 0.25
+                ELSE 0.40
+            END,
+
+            CASE
+                WHEN s.sale_no = 1
+                THEN TIMESTAMPTZ '2026-11-23 10:00:00+03'
+                ELSE TIMESTAMPTZ '2026-12-05 10:00:00+03'
+            END
+        ),
+
+        (
+            2,
+
+            CASE
+                WHEN s.customer_no % 2 = 0 THEN 0.75
+                ELSE 0.25
+            END,
+
+            TIMESTAMPTZ '2026-12-01 14:00:00+03'
+        )
+
+) AS p(payment_no, fraction, paid_at)
+
+WHERE
+    s.sale_no = 1
+
+    OR (
+
+        s.sale_no = 2
+        AND p.payment_no = 1
+
+        AND s.customer_no <=
+            CASE
+                WHEN s.shop_no = 3 THEN 6
+                ELSE 7
+            END
+    )
+
+ON CONFLICT (tenant_id, request_id) DO NOTHING;
+
