@@ -29,3 +29,63 @@ CREATE TABLE IF NOT EXISTS tenants (
     CONSTRAINT chk_shop_phone
         CHECK (LENGTH(TRIM(phone)) > 0)
 );
+
+-- Table 02: Users
+
+CREATE TABLE IF NOT EXISTS users (
+    user_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT,
+
+    full_name VARCHAR(150) NOT NULL,
+
+    email VARCHAR(255) NOT NULL UNIQUE,
+
+    password_hash TEXT NOT NULL,
+
+    role VARCHAR(30) NOT NULL,
+
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_user_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_tenant_user
+        UNIQUE (tenant_id, user_id),
+
+    CONSTRAINT chk_user_role
+        CHECK (
+            role IN (
+                'SYSTEM_ADMIN',
+                'SHOPKEEPER',
+                'SHOP_ASSISTANT'
+            )
+        ),
+
+    CONSTRAINT chk_user_tenant
+        CHECK (
+            (role = 'SYSTEM_ADMIN' AND tenant_id IS NULL)
+            OR
+            (
+                role IN ('SHOPKEEPER', 'SHOP_ASSISTANT')
+                AND tenant_id IS NOT NULL
+            )
+        ),
+
+    CONSTRAINT chk_email_lowercase
+        CHECK (
+            email = LOWER(TRIM(email))
+            AND LENGTH(email) > 0
+        ),
+
+    CONSTRAINT chk_user_name
+        CHECK (LENGTH(TRIM(full_name)) > 0),
+
+    CONSTRAINT chk_password_hash
+        CHECK (LENGTH(TRIM(password_hash)) > 0)
+);
