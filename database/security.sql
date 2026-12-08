@@ -162,3 +162,51 @@ GRANT EXECUTE ON FUNCTION
     shopkeeper.fn_loan_balance(BIGINT, BIGINT)
 TO shopkeeper_app;
 
+
+-- SECTION 03: Tenant Session Context
+
+CREATE OR REPLACE FUNCTION
+shopkeeper.fn_current_tenant_id()
+
+RETURNS BIGINT
+LANGUAGE SQL
+STABLE
+SECURITY INVOKER
+SET search_path = pg_catalog, pg_temp
+
+AS $$
+    SELECT NULLIF(
+        current_setting('shopkeeper.tenant_id', TRUE),
+        ''
+    )::BIGINT;
+$$;
+
+
+CREATE OR REPLACE FUNCTION
+shopkeeper.fn_current_user_id()
+
+RETURNS BIGINT
+LANGUAGE SQL
+STABLE
+SECURITY INVOKER
+SET search_path = pg_catalog, pg_temp
+
+AS $$
+    SELECT NULLIF(
+        current_setting('shopkeeper.user_id', TRUE),
+        ''
+    )::BIGINT;
+$$;
+
+
+REVOKE ALL ON FUNCTION
+    shopkeeper.fn_current_tenant_id(),
+    shopkeeper.fn_current_user_id()
+FROM PUBLIC;
+
+
+GRANT EXECUTE ON FUNCTION
+    shopkeeper.fn_current_tenant_id(),
+    shopkeeper.fn_current_user_id()
+TO shopkeeper_app;
+
