@@ -159,3 +159,43 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT chk_product_stock
         CHECK (stock_quantity >= 0)
 );
+
+-- Table 05: Credit Sales
+
+CREATE TABLE IF NOT EXISTS credit_sales (
+    sale_id BIGINT GENERATED ALWAYS AS IDENTITY
+        PRIMARY KEY,
+
+    tenant_id BIGINT NOT NULL,
+
+    customer_id BIGINT NOT NULL,
+
+    created_by BIGINT NOT NULL,
+
+    sale_date DATE NOT NULL DEFAULT CURRENT_DATE,
+
+    due_date DATE NOT NULL,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_credit_sale_tenant
+        FOREIGN KEY (tenant_id)
+        REFERENCES tenants(tenant_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_credit_sale_customer
+        FOREIGN KEY (tenant_id, customer_id)
+        REFERENCES customers(tenant_id, customer_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_credit_sale_user
+        FOREIGN KEY (tenant_id, created_by)
+        REFERENCES users(tenant_id, user_id)
+        ON DELETE RESTRICT,
+
+    CONSTRAINT uq_tenant_credit_sale
+        UNIQUE (tenant_id, sale_id),
+
+    CONSTRAINT chk_credit_sale_dates
+        CHECK (due_date >= sale_date)
+);
