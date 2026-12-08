@@ -119,3 +119,59 @@ SELECT
 
 FROM balances;
 
+
+-- VIEW 03: Customer Debt Summary
+
+CREATE OR REPLACE VIEW shopkeeper.v_customer_debts
+WITH (security_invoker = true) AS
+
+WITH credit_summary AS (
+    SELECT
+        tenant_id,
+        customer_id,
+        SUM(total_credit) AS total_credit,
+        SUM(total_paid) AS credit_paid,
+        SUM(outstanding_balance) AS credit_balance
+    FROM shopkeeper.v_credit_balances
+    GROUP BY tenant_id, customer_id
+),
+
+loan_summary AS (
+    SELECT
+        tenant_id,
+        customer_id,
+        SUM(principal_amount) AS total_loans,
+        SUM(total_paid) AS loan_paid,
+        SUM(outstanding_balance) AS loan_balance
+    FROM shopkeeper.v_loan_balances
+    GROUP BY tenant_id, customer_id
+)
+
+SELECT
+    c.tenant_id,
+    c.customer_id,
+    c.full_name,
+    c.phone,
+
+    COALESCE(cr.total_credit, 0) AS total_credit,
+    COALESCE(cr.credit_paid, 0) AS credit_paid,
+    COALESCE(cr.credit_balance, 0) AS credit_balance,
+
+    COALESCE(ln.total_loans, 0) AS total_loans,
+    COALESCE(ln.loan_paid, 0) AS loan_paid,
+    COALESCE(ln.loan_balance, 0) AS loan_balance,
+
+    COALESCE(cr.credit_balance, 0)
+    + COALESCE(ln.loan_balance, 0)
+        AS total_outstanding
+
+FROM shopkeeper.customers c
+
+LEFT JOIN credit_summary cr
+    ON c.tenant_id = cr.tenant_id
+    AND c.customer_id = cr.customer_id
+
+LEFT JOIN loan_summary ln
+    ON c.tenant_id = ln.tenant_id
+    AND c.customer_id = ln.customer_id;
+
