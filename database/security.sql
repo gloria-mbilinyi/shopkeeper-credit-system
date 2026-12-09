@@ -749,3 +749,5 @@ BEGIN
 END;
 $$;
 
+
+\ir auth.sql
