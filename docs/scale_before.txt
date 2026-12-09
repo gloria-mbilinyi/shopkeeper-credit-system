@@ -1,0 +1,385 @@
+QUERY 1: Loan deadline search
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on loans  (cost=0.00..229.00 rows=33 width=20) (actual time=0.015..0.583 rows=33.00 loops=1)
+   Filter: (due_date = '2026-06-15'::date)
+   Rows Removed by Filter: 9967
+   Buffers: shared hit=104
+ Planning Time: 0.034 ms
+ Execution Time: 0.591 ms
+(6 rows)
+
+QUERY 2: Customer loan history
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=146.80..146.80 rows=1 width=17) (actual time=0.194..0.195 rows=1.00 loops=1)
+   Sort Key: issue_date DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on loans  (cost=27.79..146.79 rows=1 width=17) (actual time=0.066..0.190 rows=1.00 loops=1)
+         Recheck Cond: (tenant_id = 5)
+         Filter: (customer_id = 5)
+         Rows Removed by Filter: 999
+         Heap Blocks: exact=104
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on uq_tenant_loan  (cost=0.00..27.79 rows=1000 width=0) (actual time=0.044..0.044 rows=1000.00 loops=1)
+               Index Cond: (tenant_id = 5)
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning Time: 0.067 ms
+ Execution Time: 0.209 ms
+(16 rows)
+
+QUERY 3: Credit sale items
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Seq Scan on credit_sale_items  (cost=0.00..244.00 rows=1 width=17) (actual time=0.048..0.622 rows=1.00 loops=1)
+   Filter: ((tenant_id = 5) AND (sale_id = 5))
+   Rows Removed by Filter: 9999
+   Buffers: shared hit=94
+ Planning Time: 0.041 ms
+ Execution Time: 0.628 ms
+(6 rows)
+
+QUERY 4: Low stock products
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on products  (cost=9.03..116.77 rows=1 width=14) (actual time=0.029..0.121 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: (is_active AND (stock_quantity <= 10))
+   Rows Removed by Filter: 99
+   Heap Blocks: exact=94
+   Buffers: shared hit=97
+   ->  Bitmap Index Scan on uq_tenant_product  (cost=0.00..9.03 rows=100 width=0) (actual time=0.014..0.014 rows=100.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.055 ms
+ Execution Time: 0.131 ms
+(12 rows)
+
+QUERY 5: Mobile money reference search
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on credit_payments  (cost=39.79..194.29 rows=1 width=13) (actual time=0.103..0.363 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: ((payment_reference IS NOT NULL) AND ((payment_method)::text = 'MOBILE_MONEY'::text) AND ((payment_reference)::text = 'BENCH-CREDIT-1005'::text))
+   Rows Removed by Filter: 999
+   Heap Blocks: exact=137
+   Buffers: shared hit=145
+   ->  Bitmap Index Scan on uq_credit_payment_request  (cost=0.00..39.78 rows=1000 width=0) (actual time=0.055..0.055 rows=1000.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.051 ms
+ Execution Time: 0.372 ms
+(12 rows)
+
+QUERY 1: Loan deadline search
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on loans  (cost=0.00..229.00 rows=33 width=20) (actual time=0.015..0.559 rows=33.00 loops=1)
+   Filter: (due_date = '2026-06-15'::date)
+   Rows Removed by Filter: 9967
+   Buffers: shared hit=104
+ Planning Time: 0.030 ms
+ Execution Time: 0.566 ms
+(6 rows)
+
+QUERY 2: Customer loan history
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=146.80..146.80 rows=1 width=17) (actual time=0.137..0.138 rows=1.00 loops=1)
+   Sort Key: issue_date DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on loans  (cost=27.79..146.79 rows=1 width=17) (actual time=0.044..0.134 rows=1.00 loops=1)
+         Recheck Cond: (tenant_id = 5)
+         Filter: (customer_id = 5)
+         Rows Removed by Filter: 999
+         Heap Blocks: exact=104
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on uq_tenant_loan  (cost=0.00..27.79 rows=1000 width=0) (actual time=0.030..0.030 rows=1000.00 loops=1)
+               Index Cond: (tenant_id = 5)
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning Time: 0.043 ms
+ Execution Time: 0.147 ms
+(16 rows)
+
+QUERY 3: Credit sale items
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Seq Scan on credit_sale_items  (cost=0.00..244.00 rows=1 width=17) (actual time=0.036..0.507 rows=1.00 loops=1)
+   Filter: ((tenant_id = 5) AND (sale_id = 5))
+   Rows Removed by Filter: 9999
+   Buffers: shared hit=94
+ Planning Time: 0.034 ms
+ Execution Time: 0.512 ms
+(6 rows)
+
+QUERY 4: Low stock products
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on products  (cost=9.03..116.77 rows=1 width=14) (actual time=0.024..0.102 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: (is_active AND (stock_quantity <= 10))
+   Rows Removed by Filter: 99
+   Heap Blocks: exact=94
+   Buffers: shared hit=97
+   ->  Bitmap Index Scan on uq_tenant_product  (cost=0.00..9.03 rows=100 width=0) (actual time=0.011..0.011 rows=100.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.043 ms
+ Execution Time: 0.110 ms
+(12 rows)
+
+QUERY 5: Mobile money reference search
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on credit_payments  (cost=39.79..194.29 rows=1 width=13) (actual time=0.071..0.220 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: ((payment_reference IS NOT NULL) AND ((payment_method)::text = 'MOBILE_MONEY'::text) AND ((payment_reference)::text = 'BENCH-CREDIT-1005'::text))
+   Rows Removed by Filter: 999
+   Heap Blocks: exact=137
+   Buffers: shared hit=145
+   ->  Bitmap Index Scan on uq_credit_payment_request  (cost=0.00..39.78 rows=1000 width=0) (actual time=0.040..0.040 rows=1000.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.042 ms
+ Execution Time: 0.228 ms
+(12 rows)
+
+QUERY 1: Loan deadline search
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on loans  (cost=0.00..229.00 rows=33 width=20) (actual time=0.014..0.575 rows=33.00 loops=1)
+   Filter: (due_date = '2026-06-15'::date)
+   Rows Removed by Filter: 9967
+   Buffers: shared hit=104
+ Planning Time: 0.029 ms
+ Execution Time: 0.582 ms
+(6 rows)
+
+QUERY 2: Customer loan history
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=146.80..146.80 rows=1 width=17) (actual time=0.134..0.134 rows=1.00 loops=1)
+   Sort Key: issue_date DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on loans  (cost=27.79..146.79 rows=1 width=17) (actual time=0.043..0.131 rows=1.00 loops=1)
+         Recheck Cond: (tenant_id = 5)
+         Filter: (customer_id = 5)
+         Rows Removed by Filter: 999
+         Heap Blocks: exact=104
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on uq_tenant_loan  (cost=0.00..27.79 rows=1000 width=0) (actual time=0.030..0.030 rows=1000.00 loops=1)
+               Index Cond: (tenant_id = 5)
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning Time: 0.041 ms
+ Execution Time: 0.143 ms
+(16 rows)
+
+QUERY 3: Credit sale items
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Seq Scan on credit_sale_items  (cost=0.00..244.00 rows=1 width=17) (actual time=0.034..0.491 rows=1.00 loops=1)
+   Filter: ((tenant_id = 5) AND (sale_id = 5))
+   Rows Removed by Filter: 9999
+   Buffers: shared hit=94
+ Planning Time: 0.033 ms
+ Execution Time: 0.497 ms
+(6 rows)
+
+QUERY 4: Low stock products
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on products  (cost=9.03..116.77 rows=1 width=14) (actual time=0.024..0.085 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: (is_active AND (stock_quantity <= 10))
+   Rows Removed by Filter: 99
+   Heap Blocks: exact=94
+   Buffers: shared hit=97
+   ->  Bitmap Index Scan on uq_tenant_product  (cost=0.00..9.03 rows=100 width=0) (actual time=0.010..0.010 rows=100.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.041 ms
+ Execution Time: 0.093 ms
+(12 rows)
+
+QUERY 5: Mobile money reference search
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on credit_payments  (cost=39.79..194.29 rows=1 width=13) (actual time=0.069..0.209 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: ((payment_reference IS NOT NULL) AND ((payment_method)::text = 'MOBILE_MONEY'::text) AND ((payment_reference)::text = 'BENCH-CREDIT-1005'::text))
+   Rows Removed by Filter: 999
+   Heap Blocks: exact=137
+   Buffers: shared hit=145
+   ->  Bitmap Index Scan on uq_credit_payment_request  (cost=0.00..39.78 rows=1000 width=0) (actual time=0.038..0.038 rows=1000.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.040 ms
+ Execution Time: 0.217 ms
+(12 rows)
+
+QUERY 1: Loan deadline search
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on loans  (cost=0.00..229.00 rows=33 width=20) (actual time=0.015..0.550 rows=33.00 loops=1)
+   Filter: (due_date = '2026-06-15'::date)
+   Rows Removed by Filter: 9967
+   Buffers: shared hit=104
+ Planning Time: 0.032 ms
+ Execution Time: 0.556 ms
+(6 rows)
+
+QUERY 2: Customer loan history
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=146.80..146.80 rows=1 width=17) (actual time=0.156..0.156 rows=1.00 loops=1)
+   Sort Key: issue_date DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on loans  (cost=27.79..146.79 rows=1 width=17) (actual time=0.045..0.152 rows=1.00 loops=1)
+         Recheck Cond: (tenant_id = 5)
+         Filter: (customer_id = 5)
+         Rows Removed by Filter: 999
+         Heap Blocks: exact=104
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on uq_tenant_loan  (cost=0.00..27.79 rows=1000 width=0) (actual time=0.032..0.032 rows=1000.00 loops=1)
+               Index Cond: (tenant_id = 5)
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning Time: 0.049 ms
+ Execution Time: 0.184 ms
+(16 rows)
+
+QUERY 3: Credit sale items
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Seq Scan on credit_sale_items  (cost=0.00..244.00 rows=1 width=17) (actual time=0.036..0.499 rows=1.00 loops=1)
+   Filter: ((tenant_id = 5) AND (sale_id = 5))
+   Rows Removed by Filter: 9999
+   Buffers: shared hit=94
+ Planning Time: 0.035 ms
+ Execution Time: 0.504 ms
+(6 rows)
+
+QUERY 4: Low stock products
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on products  (cost=9.03..116.77 rows=1 width=14) (actual time=0.025..0.102 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: (is_active AND (stock_quantity <= 10))
+   Rows Removed by Filter: 99
+   Heap Blocks: exact=94
+   Buffers: shared hit=97
+   ->  Bitmap Index Scan on uq_tenant_product  (cost=0.00..9.03 rows=100 width=0) (actual time=0.011..0.011 rows=100.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.046 ms
+ Execution Time: 0.109 ms
+(12 rows)
+
+QUERY 5: Mobile money reference search
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on credit_payments  (cost=39.79..194.29 rows=1 width=13) (actual time=0.079..0.256 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: ((payment_reference IS NOT NULL) AND ((payment_method)::text = 'MOBILE_MONEY'::text) AND ((payment_reference)::text = 'BENCH-CREDIT-1005'::text))
+   Rows Removed by Filter: 999
+   Heap Blocks: exact=137
+   Buffers: shared hit=145
+   ->  Bitmap Index Scan on uq_credit_payment_request  (cost=0.00..39.78 rows=1000 width=0) (actual time=0.043..0.043 rows=1000.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.045 ms
+ Execution Time: 0.265 ms
+(12 rows)
+
+QUERY 1: Loan deadline search
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on loans  (cost=0.00..229.00 rows=33 width=20) (actual time=0.014..0.544 rows=33.00 loops=1)
+   Filter: (due_date = '2026-06-15'::date)
+   Rows Removed by Filter: 9967
+   Buffers: shared hit=104
+ Planning Time: 0.029 ms
+ Execution Time: 0.550 ms
+(6 rows)
+
+QUERY 2: Customer loan history
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=146.80..146.80 rows=1 width=17) (actual time=0.134..0.135 rows=1.00 loops=1)
+   Sort Key: issue_date DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=109
+   ->  Bitmap Heap Scan on loans  (cost=27.79..146.79 rows=1 width=17) (actual time=0.043..0.131 rows=1.00 loops=1)
+         Recheck Cond: (tenant_id = 5)
+         Filter: (customer_id = 5)
+         Rows Removed by Filter: 999
+         Heap Blocks: exact=104
+         Buffers: shared hit=109
+         ->  Bitmap Index Scan on uq_tenant_loan  (cost=0.00..27.79 rows=1000 width=0) (actual time=0.030..0.030 rows=1000.00 loops=1)
+               Index Cond: (tenant_id = 5)
+               Index Searches: 1
+               Buffers: shared hit=5
+ Planning Time: 0.041 ms
+ Execution Time: 0.144 ms
+(16 rows)
+
+QUERY 3: Credit sale items
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Seq Scan on credit_sale_items  (cost=0.00..244.00 rows=1 width=17) (actual time=0.034..0.497 rows=1.00 loops=1)
+   Filter: ((tenant_id = 5) AND (sale_id = 5))
+   Rows Removed by Filter: 9999
+   Buffers: shared hit=94
+ Planning Time: 0.032 ms
+ Execution Time: 0.502 ms
+(6 rows)
+
+QUERY 4: Low stock products
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on products  (cost=9.03..116.77 rows=1 width=14) (actual time=0.025..0.099 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: (is_active AND (stock_quantity <= 10))
+   Rows Removed by Filter: 99
+   Heap Blocks: exact=94
+   Buffers: shared hit=97
+   ->  Bitmap Index Scan on uq_tenant_product  (cost=0.00..9.03 rows=100 width=0) (actual time=0.011..0.011 rows=100.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning Time: 0.042 ms
+ Execution Time: 0.107 ms
+(12 rows)
+
+QUERY 5: Mobile money reference search
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on credit_payments  (cost=39.79..194.29 rows=1 width=13) (actual time=0.070..0.212 rows=1.00 loops=1)
+   Recheck Cond: (tenant_id = 5)
+   Filter: ((payment_reference IS NOT NULL) AND ((payment_method)::text = 'MOBILE_MONEY'::text) AND ((payment_reference)::text = 'BENCH-CREDIT-1005'::text))
+   Rows Removed by Filter: 999
+   Heap Blocks: exact=137
+   Buffers: shared hit=145
+   ->  Bitmap Index Scan on uq_credit_payment_request  (cost=0.00..39.78 rows=1000 width=0) (actual time=0.039..0.039 rows=1000.00 loops=1)
+         Index Cond: (tenant_id = 5)
+         Index Searches: 1
+         Buffers: shared hit=8
+ Planning Time: 0.041 ms
+ Execution Time: 0.221 ms
+(12 rows)
+

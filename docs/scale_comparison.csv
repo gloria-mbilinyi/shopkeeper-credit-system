@@ -1,0 +1,6 @@
+"Query","Before_Median_ms","After_Median_ms","Improvement_Percent","Speedup"
+"Loan deadline search","0.566","0.046","91.87","12.3"
+"Customer loan history","0.147","0.014","90.48","10.5"
+"Credit sale items","0.504","0.015","97.02","33.6"
+"Low stock products","0.109","0.012","88.99","9.08"
+"Mobile money reference search","0.228","0.018","92.11","12.67"
