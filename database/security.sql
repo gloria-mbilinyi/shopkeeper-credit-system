@@ -753,3 +753,5 @@ $$;
 \ir auth.sql
 
 \ir product_api.sql
+
+\ir audit_api.sql

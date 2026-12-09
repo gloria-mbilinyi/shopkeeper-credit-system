@@ -47,3 +47,18 @@ def low_stock(actor: Actor, page: Page):
         ORDER BY stock_quantity, product_id
         LIMIT %s OFFSET %s
     """, page)
+
+import psycopg
+
+
+@router.get("/audit-logs")
+def audit_logs(actor: Actor, page: Page):
+    try:
+        return read(actor, """
+            SELECT *
+            FROM shopkeeper.fn_read_audit_logs(
+                %s::integer, %s::integer
+            )
+        """, page)
+    except psycopg.errors.InsufficientPrivilege:
+        raise HTTPException(403, "Audit access denied")

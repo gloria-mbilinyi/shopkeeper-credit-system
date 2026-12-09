@@ -77,7 +77,7 @@ $("loginForm").addEventListener("submit", async event => {
         token = result.access_token;
         role = result.role;
 
-        $("userRole").textContent = role;
+        $("userRole").textContent = role; $("auditNav").hidden = role !== "SHOPKEEPER";
         $("loginPage").hidden = true;
         $("application").hidden = false;
         form.reset();
@@ -428,6 +428,10 @@ async function payments(parent) {
 }
 
 const pages = {
+    audit: ["Audit Logs", parent =>
+        records(parent, "System Activity", "/audit-logs",
+            ["log_id", "user_id", "action",
+             "entity_name", "entity_id", "created_at"])],
     dashboard: ["Dashboard", dashboard],
     customers: ["Customers", customers],
     products: ["Products & Inventory", products],
@@ -485,3 +489,4 @@ $("navigation").addEventListener("click", event => {
     const button = event.target.closest("button[data-page]");
     if (button) navigate(button.dataset.page);
 });
+
