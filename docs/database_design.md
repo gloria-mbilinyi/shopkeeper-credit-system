@@ -91,3 +91,23 @@ credit sale contains at least one item before commit.
 
 Financial tables also reject TRUNCATE operations.
 
+
+## Application Audit Actor Tracking
+
+Approved application procedures execute using the
+restricted shopkeeper_writer role.
+
+The audit trigger retrieves the actor and tenant
+identifiers from transaction-scoped session context.
+
+The actor must belong to the current tenant and
+have an active authorized account.
+
+Administrative operations without a verified application
+actor are recorded with a NULL user_id.
+
+Password hashes are excluded from audit records.
+
+Application actor identity depends on authentication
+and trusted session context established by the backend.
+

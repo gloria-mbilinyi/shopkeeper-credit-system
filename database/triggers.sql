@@ -269,6 +269,7 @@ CREATE OR REPLACE FUNCTION shopkeeper.fn_audit_changes()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY INVOKER
+SET search_path = pg_catalog, pg_temp
 AS $$
 DECLARE
     v_old JSONB;
@@ -279,9 +280,13 @@ DECLARE
     v_entity BIGINT;
 BEGIN
 
+    -- Capture previous values
+
     IF TG_OP IN ('UPDATE', 'DELETE') THEN
         v_old := to_jsonb(OLD) - 'password_hash';
     END IF;
+
+    -- Capture new values
 
     IF TG_OP IN ('INSERT', 'UPDATE') THEN
         v_new := to_jsonb(NEW) - 'password_hash';
@@ -293,31 +298,40 @@ BEGIN
 
     v_entity := (v_record->>TG_ARGV[0])::BIGINT;
 
-    -- Identify the recorded actor for financial inserts
 
-    IF TG_OP = 'INSERT' THEN
+    -- Attribute approved application operations
 
-        IF TG_TABLE_NAME IN ('credit_sales', 'loans') THEN
+    IF current_user = 'shopkeeper_writer' THEN
 
-            v_user := (v_record->>'created_by')::BIGINT;
+        IF v_tenant IS DISTINCT FROM
+            shopkeeper.fn_current_tenant_id()
+        THEN
 
-        ELSIF TG_TABLE_NAME IN (
-            'credit_payments', 'loan_payments'
-        ) THEN
-
-            v_user := (v_record->>'received_by')::BIGINT;
-
-        ELSIF TG_TABLE_NAME = 'credit_sale_items' THEN
-
-            SELECT created_by
-            INTO v_user
-            FROM shopkeeper.credit_sales
-            WHERE tenant_id = v_tenant
-              AND sale_id = (v_record->>'sale_id')::BIGINT;
+            RAISE EXCEPTION
+                'Audit tenant context mismatch'
+                USING ERRCODE = '42501';
 
         END IF;
 
+        v_user := shopkeeper.fn_current_user_id();
+
+        PERFORM shopkeeper.fn_assert_actor(
+            v_tenant,
+            v_user,
+            ARRAY['SHOPKEEPER', 'SHOP_ASSISTANT']
+        );
+
+    ELSE
+
+        -- Administrative operations have no verified
+        -- application actor.
+
+        v_user := NULL;
+
     END IF;
+
+
+    -- Store audit record
 
     INSERT INTO shopkeeper.audit_logs (
         tenant_id,
@@ -337,6 +351,7 @@ BEGIN
         v_old,
         v_new
     );
+
 
     IF TG_OP = 'DELETE' THEN
         RETURN OLD;
@@ -579,5 +594,6 @@ BEGIN
 
 END;
 $$;
+
 
 
