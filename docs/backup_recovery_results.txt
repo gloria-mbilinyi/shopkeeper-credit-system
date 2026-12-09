@@ -1,0 +1,8 @@
+DATABASE BACKUP AND RECOVERY RESULTS
+Backup archive size: 129841 bytes
+Archive validation: PASSED
+Database restoration: PASSED
+Source and restored summaries: MATCH
+Recovery test files: 8
+Passed test files: 8
+Failed test files: 0

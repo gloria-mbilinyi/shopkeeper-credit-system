@@ -6,3 +6,10 @@ __pycache__/
 .pytest_cache/
 *.log
 *.dump
+
+# Database backup files
+*.backup
+*.dump
+*.bak
+/backups/
+
