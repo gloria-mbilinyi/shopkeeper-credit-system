@@ -50,3 +50,11 @@ app.include_router(reports_router)
 
 from .business import router as business_router
 app.include_router(business_router)
+
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+
+app.mount("/ui", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+

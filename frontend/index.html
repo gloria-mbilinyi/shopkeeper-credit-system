@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopkeeper Management System</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+
+<body>
+
+<section id="loginPage" class="login-page">
+    <div class="login-card">
+        <div class="brand-icon">SK</div>
+        <h1>Shopkeeper</h1>
+        <p>Credit and Loan Management System</p>
+
+        <form id="loginForm">
+            <label>Email address</label>
+            <input name="username" type="email"
+                   autocomplete="username" required>
+
+            <label>Password</label>
+            <input name="password" type="password"
+                   autocomplete="current-password" required>
+
+            <button type="submit">Sign In</button>
+        </form>
+
+        <p id="loginError" class="error"></p>
+        <small>Secure multi-tenant financial management</small>
+    </div>
+</section>
+
+<section id="application" hidden>
+
+    <aside class="sidebar">
+        <h2>SHOPKEEPER</h2>
+        <small>Business Management</small>
+
+        <nav id="navigation">
+            <button data-page="dashboard">Dashboard</button>
+            <button data-page="customers">Customers</button>
+            <button data-page="products">Products & Inventory</button>
+            <button data-page="credit">Credit Sales</button>
+            <button data-page="loans">Cash Loans</button>
+            <button data-page="payments">Repayments</button>
+            <button data-page="debts">Customer Debts</button>
+            <button data-page="overdue">Overdue Debts</button>
+            <button data-page="stock">Low Stock</button>
+        </nav>
+
+        <button id="logoutButton" class="logout">Sign Out</button>
+    </aside>
+
+    <main>
+        <header>
+            <div>
+                <small>BUSINESS WORKSPACE</small>
+                <h1 id="pageTitle">Dashboard</h1>
+            </div>
+            <span id="userRole" class="badge"></span>
+        </header>
+
+        <div id="notification" role="status"></div>
+        <div id="content"></div>
+
+        <footer>Shopkeeper Credit and Loan Management System</footer>
+    </main>
+
+</section>
+
+</body>
+</html>
