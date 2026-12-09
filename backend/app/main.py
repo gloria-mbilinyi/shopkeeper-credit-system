@@ -19,3 +19,24 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+from fastapi import HTTPException
+from .database import check_database
+
+
+@app.get("/health/database")
+def database_health():
+
+    try:
+        check_database()
+
+        return {
+            "status": "healthy",
+            "database": "connected"
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable"
+        )
