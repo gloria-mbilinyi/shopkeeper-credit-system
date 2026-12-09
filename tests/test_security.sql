@@ -188,7 +188,7 @@ BEGIN
           AND has_function_privilege(
               'shopkeeper_runtime', p.oid, 'EXECUTE'
           )
-    ) <> 5 THEN
+    ) <> 7 THEN
 
         RAISE EXCEPTION 'FAIL: API security configuration';
 
@@ -222,4 +222,5 @@ BEGIN
 
 END;
 $$;
+
 
