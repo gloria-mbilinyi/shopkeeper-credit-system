@@ -40,3 +40,7 @@ def database_health():
             status_code=503,
             detail="Database unavailable"
         )
+
+from .auth import router as auth_router
+
+app.include_router(auth_router)
