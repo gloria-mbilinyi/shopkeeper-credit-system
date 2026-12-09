@@ -44,3 +44,9 @@ def database_health():
 from .auth import router as auth_router
 
 app.include_router(auth_router)
+
+from .reports import router as reports_router
+app.include_router(reports_router)
+
+from .business import router as business_router
+app.include_router(business_router)
