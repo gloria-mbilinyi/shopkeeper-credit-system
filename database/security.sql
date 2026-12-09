@@ -666,3 +666,86 @@ $$;
 REVOKE CREATE ON SCHEMA shopkeeper
 FROM shopkeeper_writer;
 
+
+-- SECTION 07: Active Actor Read Authorization
+
+CREATE OR REPLACE FUNCTION shopkeeper.fn_runtime_actor_valid()
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM shopkeeper.users u
+        JOIN shopkeeper.tenants t
+            ON u.tenant_id = t.tenant_id
+        WHERE u.tenant_id =
+              shopkeeper.fn_current_tenant_id()
+          AND u.user_id =
+              shopkeeper.fn_current_user_id()
+          AND u.is_active = TRUE
+          AND t.status = 'ACTIVE'
+          AND u.role IN (
+              'SHOPKEEPER',
+              'SHOP_ASSISTANT'
+          )
+    );
+$$;
+
+
+GRANT CREATE ON SCHEMA shopkeeper
+TO shopkeeper_writer;
+
+ALTER FUNCTION shopkeeper.fn_runtime_actor_valid()
+OWNER TO shopkeeper_writer;
+
+REVOKE CREATE ON SCHEMA shopkeeper
+FROM shopkeeper_writer;
+
+REVOKE ALL ON FUNCTION
+    shopkeeper.fn_runtime_actor_valid()
+FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION
+    shopkeeper.fn_runtime_actor_valid()
+TO shopkeeper_app;
+
+
+-- Strengthen runtime read policies
+
+DO $$
+DECLARE
+    v_table TEXT;
+BEGIN
+
+    FOREACH v_table IN ARRAY ARRAY[
+        'tenants',
+        'customers',
+        'products',
+        'credit_sales',
+        'credit_sale_items',
+        'loans',
+        'credit_payments',
+        'loan_payments'
+    ]
+    LOOP
+
+        EXECUTE format(
+            'ALTER POLICY tenant_select_policy
+             ON shopkeeper.%I
+             USING (
+                 tenant_id =
+                 shopkeeper.fn_current_tenant_id()
+                 AND
+                 (SELECT shopkeeper.fn_runtime_actor_valid())
+             )',
+            v_table
+        );
+
+    END LOOP;
+
+END;
+$$;
+
