@@ -64,3 +64,38 @@ ON shopkeeper.audit_logs (
     created_at DESC
 );
 
+
+-- SECTION 03: Partial Indexes
+
+-- Active products requiring restocking
+
+CREATE INDEX IF NOT EXISTS idx_products_low_stock
+ON shopkeeper.products (
+    tenant_id,
+    stock_quantity
+)
+WHERE is_active = TRUE
+AND stock_quantity <= 10;
+
+
+-- Credit mobile money payment references
+
+CREATE INDEX IF NOT EXISTS idx_credit_mobile_reference
+ON shopkeeper.credit_payments (
+    tenant_id,
+    payment_reference
+)
+WHERE payment_method = 'MOBILE_MONEY'
+AND payment_reference IS NOT NULL;
+
+
+-- Loan mobile money payment references
+
+CREATE INDEX IF NOT EXISTS idx_loan_mobile_reference
+ON shopkeeper.loan_payments (
+    tenant_id,
+    payment_reference
+)
+WHERE payment_method = 'MOBILE_MONEY'
+AND payment_reference IS NOT NULL;
+
